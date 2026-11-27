@@ -1,0 +1,2098 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// celular deitado (iPhone em paisagem): desenha o layout do PC com 1000 px e o navegador reduz para caber na tela (carrossel de 3 telas, sem rolagem).
+// Decide pelo tamanho físico da tela (screen), não pela janela, então iPad e PC continuam como estão.
+(function () {
+  const m = document.querySelector('meta[name="viewport"]');
+  // fração da largura ocupada pelas laterais do notch (env safe-area); não depende da escala
+  const sonda = document.createElement("div");
+  sonda.style.cssText = "position:fixed;top:0;left:0;height:0;visibility:hidden;pointer-events:none;width:calc(env(safe-area-inset-left) + env(safe-area-inset-right))";
+  document.documentElement.appendChild(sonda);
+  function fracaoNotch() { const f = sonda.getBoundingClientRect().width / innerWidth; return f > 0 && f < .4 ? Math.round(f * 1000) / 1000 : 0; }
+  function ajustar() {
+    const celular = Math.min(screen.width, screen.height) < 500, deitado = matchMedia("(orientation: landscape)").matches;
+    // viewport-fit=cover: o fundo vai até a borda da tela (atrás do notch); a largura cresce na proporção das laterais do notch
+    // para a área útil continuar com 1000 px (mesma escala de antes, o carrossel segue cabendo sem rolar)
+    let quer = "width=device-width, initial-scale=1, viewport-fit=cover";
+    if (celular && deitado) {
+      const largura = Math.round(1000 / (1 - fracaoNotch())), atual = +(m.content.match(/^width=(\d+)/) || [])[1];
+      quer = Math.abs(largura - atual) <= 4 ? m.content : "width=" + largura + ", viewport-fit=cover";  // folga evita ficar trocando por 1 px
+    }
+    if (m.content !== quer) { m.content = quer; requestAnimationFrame(ajustar); }
+    document.documentElement.classList.toggle("celular-deitado", celular && deitado);
+    // iPad (o Safari dele se apresenta como Mac, mas tem toque): layout do PC encaixado na altura da tela, sem rolagem
+    document.documentElement.classList.toggle("tablet", !celular && navigator.maxTouchPoints > 0 && /iPad|Macintosh/.test(navigator.userAgent));
+    encaixar();
+  }
+  // reduz a página inteira só o necessário para caber na altura da janela (até 60%; se nem assim couber, deixa rolar)
+  function encaixar() {
+    const r = document.documentElement;
+    if (!r.classList.contains("tablet")) { r.style.zoom = ""; return; }
+    // com zoom a página fica mais larga e os quadros se rearrumam (ela encurta): recalcula até estabilizar
+    r.style.zoom = "";
+    let z = 1;
+    for (let i = 0; i < 4 && r.scrollHeight * z > innerHeight + 1; i++) { z = Math.max(.6, z * innerHeight / (r.scrollHeight * z)); r.style.zoom = z.toFixed(3); }
+    if (r.scrollHeight * z > innerHeight + 1) r.style.zoom = "";
+  }
+  window.encaixarTablet = encaixar;
+  ajustar();
+  addEventListener("resize", ajustar);
+})();
+</script>
+<title>HOMELAB // TELEMETRIA</title>
+<!-- app pela tela de início (iPhone): abre sem a barra do Safari -->
+<link rel="manifest" href="/www/manifest.webmanifest?v=2">
+<link rel="apple-touch-icon" href="/www/icone-180.png?v=2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Homelab">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a0a0a'/%3E%3Crect x='3' y='3' width='10' height='10' fill='none' stroke='%234af626' stroke-width='2'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%234af626'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+<style>
+/* HOMELAB // TELEMETRIA — painel do homelab (2026-10-16). Estilo "telemetria": grafite, fonte mono, grade de linhas
+   finas, cantos em colchete; verde = no ar, vermelho = alerta. Dados de /api/tudo (servidor painel.py). */
+:root {
+  --fundo: #0a0a0a; --celula: #0f0f0f; --celula-2: #141414; --linha: #262626; --texto: #e8e6e1; --apagado: #75726c; --vermelho: #ff2a2a; --verde: #4af626; --amarelo: #ffd23f;
+  --mono: "JetBrains Mono", ui-monospace, monospace; --grot: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --curva: cubic-bezier(.2, .8, .1, 1); --gap: 10px;
+}
+* { box-sizing: border-box; }
+/* fundo (cor + grade) no html: pinta a tela inteira, inclusive as laterais do notch com o iPhone deitado (viewport-fit=cover) */
+html { background: var(--fundo); background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px); background-size: 24px 24px; }
+body { margin: 0; color: var(--texto); font-family: var(--mono); font-size: 12px; line-height: 1.35; text-transform: uppercase; letter-spacing: .04em; min-height: 100dvh; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible, input:focus-visible { outline: 1px solid var(--verde); outline-offset: 2px; }
+.hud { max-width: 1600px; margin: 0 auto; padding: 42px max(16px, env(safe-area-inset-right)) 42px max(16px, env(safe-area-inset-left)); display: grid; gap: var(--gap); }
+
+/* painel com cantos em colchete */
+.p { position: relative; background: var(--celula); border: 1px solid var(--linha); padding: 10px 12px; min-width: 0; }
+.p::before, .p::after { content: ""; position: absolute; width: 9px; height: 9px; border: 1.5px solid var(--texto); pointer-events: none; }
+.p::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.p::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+.rot { display: flex; justify-content: space-between; gap: 8px; color: var(--apagado); font-size: 10px; letter-spacing: .16em; }
+.rot b { color: var(--texto); font-weight: 600; }
+.rot b::before { content: "▮ "; color: var(--verde); }
+
+/* barra superior */
+.barra { display: grid; grid-template-columns: auto auto auto 1fr auto auto; align-items: center; gap: 18px; padding: 8px 14px; }
+.barra h1 { margin: 0; font-family: var(--grot); font-stretch: 125%; font-weight: 900; font-size: 22px; letter-spacing: -.01em; line-height: 1; }
+.barra .sub { color: var(--vermelho); font-size: 10px; }
+.barra .info { color: var(--apagado); font-size: 11px; white-space: nowrap; display: flex; gap: .6em; min-width: 0; }
+/* o clima encolhe com "…"; a data nunca é cortada (curta no iPhone deitado) */
+.barra .info .clima { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.barra .info .data { flex: none; } .barra .info .curta { display: none; }
+@media (max-width: 1400px) { html:not(.celular-deitado) .barra .info .cond { display: none; } }  /* tela estreita: só temperatura e mín–máx */
+.barra .info b { color: var(--texto); font-weight: 600; }
+.relogio { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.relogio small { color: var(--apagado); font-size: 13px; }
+.busca { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--linha); }
+.busca span { color: var(--verde); }
+.busca input { background: transparent; border: 0; color: var(--texto); font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 5px 0; width: 200px; outline: 0; caret-color: var(--verde); }
+.busca:focus-within { border-bottom-color: var(--verde); }
+
+/* abas (PC e iPad): PAINEL | ECONOMIA; #economia no endereço abre direto na economia. No iPhone deitado a economia é a 4ª tela do carrossel */
+.abas { display: flex; gap: 2px; }
+.abas button { font: 600 10px var(--mono); letter-spacing: .16em; color: var(--apagado); background: transparent; border: 1px solid var(--linha); padding: 4px 9px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.abas button:hover { color: var(--texto); border-color: #3a3a3a; }
+.abas button[aria-selected="true"] { color: #0a0a0a; background: var(--verde); border-color: var(--verde); }
+.celular-deitado .abas { display: none; }
+
+/* linha de cima */
+.topo { display: grid; grid-template-columns: 1.15fr 1.25fr 1.6fr; gap: var(--gap); }
+.estado { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-content: space-between; }
+.estado .rot { grid-column: 1 / -1; }
+.estado h2 { position: relative; margin: 6px 0 0; font-family: var(--grot); font-stretch: 62%; font-weight: 900; font-size: 64px; line-height: .85; letter-spacing: -.01em; }
+.estado h2 em { font-style: normal; color: var(--verde); display: block; }
+.estado h2 em.alerta, .estado h2 .alerta { color: var(--vermelho); }
+.estado p { margin: 0; grid-column: 1 / -1; color: var(--apagado); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.estado p b { color: var(--vermelho); font-weight: 600; }
+.estado p .bk, .estado p .bk b { color: var(--amarelo); }
+.cursor { display: inline-block; width: .55em; height: 1em; background: var(--verde); vertical-align: -2px; animation: pisca 1s steps(1) infinite; }
+.radar { width: 104px; height: 104px; border-radius: 50%; position: relative; align-self: center; border: 1px solid var(--linha);
+  background: radial-gradient(circle, transparent 0 32%, var(--linha) 32% calc(32% + 1px), transparent calc(32% + 1px) 64%, var(--linha) 64% calc(64% + 1px), transparent calc(64% + 1px)),
+              linear-gradient(var(--linha), var(--linha)) center / 1px 100% no-repeat, linear-gradient(var(--linha), var(--linha)) center / 100% 1px no-repeat; }
+.radar::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 290deg, rgba(74,246,38,.35) 359deg, rgba(74,246,38,.8) 360deg); animation: gira 3.2s linear infinite; }
+.radar.alerta::before { background: conic-gradient(from 0deg, transparent 0 290deg, rgba(255,42,42,.4) 359deg, rgba(255,42,42,.85) 360deg); }
+.radar i.bk { background: var(--amarelo); width: 6px; height: 6px; }
+.radar i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--verde); animation: pisca 3.2s infinite; }
+.radar i.off { background: var(--vermelho); width: 7px; height: 7px; animation-duration: 1s; }
+
+.medidores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: start; }
+.medidores .rot { grid-column: 1 / -1; margin-bottom: 4px; }
+/* uptime do host: conta a cada segundo a partir do uptime do Proxmox */
+.uptime { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linha);
+  color: var(--apagado); font-size: 10px; letter-spacing: .16em; white-space: nowrap; }
+.uptime b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 26px; line-height: 1; color: var(--texto); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.uptime b small { font-size: 15px; color: var(--apagado); margin: 0 4px 0 1px; }
+.uptime b .seg { color: var(--verde); }
+/* energia do host: potência (SMC), preço do kWh agora (Tarifa Branca com tributos) e custo de hoje e do mês; vem do host a cada 2 min */
+.energia { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 6px; padding-top: 7px; border-top: 1px solid var(--linha);
+  color: var(--apagado); font-size: 10px; letter-spacing: .16em; white-space: nowrap; }
+.energia:empty { display: none; }
+.energia b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 20px; line-height: 1; color: var(--texto); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.energia b small { font-size: 12px; color: var(--apagado); margin-left: 2px; }
+.energia em { font-style: normal; color: var(--texto); letter-spacing: .06em; }
+.celular-deitado .energia .en-hoje { display: none; }
+/* consumo por mês (mês atual parcial + 2 anteriores), abaixo da linha ENERGIA; histórico em /var/lib/homelab-energia/historico.json no host */
+.en-meses { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 0 12px; align-items: baseline; margin-top: 5px; color: var(--apagado); font-size: 10px; letter-spacing: .12em; white-space: nowrap; }
+.en-meses:empty { display: none; }
+.en-meses > div { display: contents; }
+.en-meses > div > * { padding: 2px 0; border-top: 1px dashed var(--linha); }
+.en-meses > div:first-child > * { border-top: 0; }
+.en-meses b { color: var(--texto); font-weight: 600; letter-spacing: .1em; }
+.en-meses .n { text-align: right; font-variant-numeric: tabular-nums; }
+.en-meses .n em { font-style: normal; color: var(--texto); }
+.en-meses .atual .nota { color: var(--verde); }
+.en-meses .est .nota { color: var(--amarelo); }
+.celular-deitado .en-meses .nota, .celular-deitado .en-meses .w { display: none; }
+.celular-deitado .en-meses { grid-template-columns: auto 1fr auto; margin-top: 2px; } .celular-deitado .en-meses > div > * { padding: 0; }
+.celular-deitado .medidores .uptime { margin-top: 3px; padding-top: 4px; } .celular-deitado .medidores .energia { margin-top: 2px; padding-top: 4px; }  /* a tabela de meses cabe sem rolar a tela 1 */
+.anel { display: grid; justify-items: center; gap: 4px; }
+.roda { position: relative; width: 100%; max-width: 92px; aspect-ratio: 1; }
+.anel svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+.anel .fundo { fill: none; stroke: #222; stroke-width: 6; }
+.anel .valor { fill: none; stroke: var(--texto); stroke-width: 6; transition: stroke-dasharray 1.4s var(--curva); }
+.anel.alto .valor { stroke: var(--vermelho); }
+.anel .cortes { fill: none; stroke: var(--celula); stroke-width: 7; stroke-dasharray: .9 2.4; }
+.anel .aro { fill: none; stroke: #2c2c2c; stroke-width: .4; }
+.anel .meio { position: absolute; inset: 0; display: grid; place-items: center; }
+.anel .meio b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 26px; line-height: 1; white-space: nowrap; }
+.anel .meio b small { font-size: 12px; color: var(--apagado); }
+.anel span { color: var(--apagado); font-size: 9.5px; letter-spacing: .14em; }
+
+.cidade { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr 1fr; gap: 0 12px; }
+.cidade > .rot { grid-column: 1 / -1; margin-bottom: 6px; }
+.mini { border-top: 1px dashed var(--linha); padding: 7px 0; display: grid; gap: 3px; align-content: start; }
+.mini .k { color: var(--apagado); font-size: 9.5px; letter-spacing: .16em; display: flex; justify-content: space-between; gap: 8px; }
+.mini .v { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 30px; line-height: .95; }
+.mini .v small { font-size: 13px; color: var(--apagado); font-weight: 700; }
+.mini .t { color: var(--apagado); font-size: 10.5px; text-transform: none; letter-spacing: 0; }
+.mini .t b { color: var(--texto); font-weight: 600; }
+.transito { grid-row: 2 / span 2; }
+.blocos { display: grid; gap: 2px; font-size: 11px; margin-top: 2px; }
+.blocos div { display: grid; grid-template-columns: 52px 1fr 50px; gap: 6px; align-items: center; }
+.blocos s { height: 8px; text-decoration: none; background: repeating-linear-gradient(90deg, #262626 0 5px, transparent 5px 7px); position: relative; }
+.blocos s i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(90deg, var(--texto) 0 5px, transparent 5px 7px); transition: width 1.2s var(--curva); }
+.blocos s i.v { background: repeating-linear-gradient(90deg, var(--vermelho) 0 5px, transparent 5px 7px); }
+.blocos em { font-style: normal; text-align: right; color: var(--apagado); white-space: nowrap; }
+.transito .k .aviso { color: var(--amarelo); }
+.transito.parado .v, .transito.parado .blocos { opacity: .35; }
+.ok { color: var(--verde); } .ruim { color: var(--vermelho); }
+.linhas { display: flex; gap: 2px; flex-wrap: wrap; }
+.linhas span { min-width: 22px; height: 17px; padding: 0 3px; display: grid; place-items: center; background: var(--celula-2); font-weight: 700; font-size: 9.5px; border-bottom: 2px solid; }
+.linhas span.mal { background: var(--vermelho); color: #0a0a0a; }
+
+/* linha do meio: chave do campeonato da FURIA, discos, internet, FURIA (CS2) e ASF */
+.extras { display: grid; grid-template-columns: 1.7fr 1.1fr 1.2fr 1.25fr .85fr; gap: var(--gap); }
+.extras .rot { margin-bottom: 9px; }
+.chave .rot b, .chave .rot span { white-space: nowrap; } .chave .rot { letter-spacing: .1em; }
+.vazio { color: var(--apagado); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.barrinha { height: 6px; text-decoration: none; background: repeating-linear-gradient(90deg, #262626 0 5px, transparent 5px 7px); position: relative; display: block; }
+.barrinha i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(90deg, var(--cor, var(--verde)) 0 5px, transparent 5px 7px); transition: width 1.2s var(--curva); }
+.dl-lista { display: grid; gap: 8px; }
+/* chave do campeonato atual da FURIA (Liquipedia): uma coluna por fase, partidas centralizadas na coluna */
+.ch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.ch-col { display: flex; flex-direction: column; justify-content: space-around; gap: 6px; min-width: 0; }
+.ch-col > small { color: var(--apagado); font-size: 9px; letter-spacing: .16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-j { border: 1px solid var(--linha); background: var(--celula-2); min-width: 0; }
+.ch-j.nos { border-color: #2c5b22; }
+.ch-j.vivo { border-color: var(--verde); }
+.ch-l { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 2px 6px; font-size: 11px; line-height: 14px; color: var(--apagado); }
+.ch-l + .ch-l { border-top: 1px solid var(--linha); }
+.ch-l b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .04em; }
+.ch-l.ganhou { color: var(--texto); } .ch-l.ganhou em { color: var(--verde); }
+.ch-l.furia b { color: var(--verde); }
+.ch-l em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ch-q { display: block; padding: 1px 6px 2px; font-size: 9px; letter-spacing: .12em; color: var(--apagado); border-top: 1px dashed var(--linha); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* FURIA ao vivo (Cito): rounds grandes, cronômetro do round e bomba */
+.fv { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: baseline; margin-bottom: 9px; padding-bottom: 8px; border-bottom: 1px dashed var(--linha); }
+.fv .r { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 30px; line-height: .9; font-variant-numeric: tabular-nums; }
+.fv .r small { color: var(--apagado); font-size: 18px; margin: 0 4px; }
+.fv .c { font-family: var(--grot); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; justify-self: end; }
+.fv .c.bomba { color: var(--vermelho); }
+.fv .b { grid-column: 1 / -1; color: var(--apagado); font-size: 9.5px; letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv .b strong { color: var(--vermelho); font-weight: 700; }
+.fv .x { color: var(--apagado); font-size: 9.5px; letter-spacing: .12em; text-align: right; }
+.dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline; }
+.dl b { font-family: var(--grot); font-weight: 700; font-size: 13px; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl em { font-style: normal; font-size: 10.5px; color: var(--apagado); white-space: nowrap; }
+.dl em strong { color: var(--texto); font-weight: 700; }
+.dl .barrinha { grid-column: 1 / -1; }
+.dl.espera { --cor: var(--apagado); } .dl.aviso { --cor: var(--amarelo); }
+.dl-mais { color: var(--apagado); font-size: 10px; letter-spacing: .14em; }
+.dc { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 10px; letter-spacing: .14em; color: var(--apagado); margin-bottom: 9px; }
+.dc:last-child { margin-bottom: 0; }
+.dc b { color: var(--texto); font-weight: 700; letter-spacing: .04em; font-size: 11px; }
+.dc > span { white-space: nowrap; }
+.dc .temp { letter-spacing: 0; margin-left: 4px; }
+.dc .barrinha { grid-column: 1 / -1; }
+.dc.medio { --cor: var(--amarelo); } .dc.cheio { --cor: var(--vermelho); }
+.st { display: flex; gap: 16px; align-items: baseline; }
+.st div { display: grid; gap: 2px; }
+.st b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 30px; line-height: .9; font-variant-numeric: tabular-nums; }
+.st b small { font-size: 12px; color: var(--apagado); margin-left: 2px; }
+.st span { color: var(--apagado); font-size: 9.5px; letter-spacing: .16em; }
+.st-linha { display: block; width: 100%; height: 40px; margin-top: 10px; overflow: visible; }
+.st-linha .area { fill: rgba(74,246,38,.08); }
+.st-linha .traco { fill: none; stroke: var(--verde); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.st-linha .ponto { fill: var(--verde); }
+.st-eixo { display: flex; justify-content: space-between; color: var(--apagado); font-size: 9px; letter-spacing: .12em; margin-top: 3px; }
+/* uso da rede do servidor agora (RRD do Proxmox, última hora): verde = entrada, branco = saída */
+.rede { display: flex; gap: 10px; align-items: baseline; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--linha); color: var(--apagado); font-size: 9.5px; letter-spacing: .14em; white-space: nowrap; }
+.rede b { color: var(--texto); font-weight: 700; font-size: 12px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.rede b.e { color: var(--verde); }
+.rede small { font-size: 9px; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+.rede-linha { display: block; width: 100%; height: 18px; margin-top: 5px; overflow: visible; }
+.rede-linha polyline { fill: none; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.rede-linha .e { stroke: var(--verde); } .rede-linha .s { stroke: var(--texto); opacity: .55; }
+.fu-lista { display: grid; gap: 7px; }
+.fu { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; padding-left: 8px; border-left: 2px solid var(--linha); }
+.fu b { font-family: var(--grot); font-weight: 700; font-size: 13px; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fu b small { color: var(--apagado); font-weight: 400; font-size: 11px; margin-right: 4px; }
+.fu em { font-style: normal; font-size: 10.5px; color: var(--texto); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fu span { grid-column: 1 / -1; color: var(--apagado); font-size: 9.5px; letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fu.vivo { border-left-color: var(--verde); }
+.fu.vivo em { color: var(--verde); font-weight: 700; font-size: 13px; }
+.vivo-ponto { display: inline-block; width: 6px; height: 6px; background: var(--verde); margin-right: 5px; vertical-align: 1px; animation: brilho 1.2s steps(2) infinite; }
+.celular-deitado .fu:nth-child(n+3), .tablet .fu:nth-child(n+3) { display: none; }
+.asf-n b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 34px; line-height: .9; font-variant-numeric: tabular-nums; }
+.asf-n b small { font-size: 14px; color: var(--apagado); }
+.asf-n span, .asf-g span { display: block; color: var(--apagado); font-size: 9.5px; letter-spacing: .16em; margin-top: 3px; }
+.asf-g { margin-top: 12px; padding-top: 9px; border-top: 1px dashed var(--linha); }
+.asf-g b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 22px; line-height: .9; color: var(--verde); }
+/* disponibilidade de 30 dias (Uptime Kuma) embaixo do número de cada serviço */
+.svc .num .up { display: block; font-style: normal; font-size: 9px; letter-spacing: .1em; color: #5d8f50; margin-top: 2px; }
+.svc .num .up.meh { color: var(--amarelo); } .svc .num .up.ruim { color: var(--vermelho); }
+
+/* serviços */
+.grupos { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); align-items: start; }
+.grupo { padding: 0; }
+/* caçador da Oracle (CT209): fica embaixo do grupo Monitoramento */
+.coluna { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+.oracle { padding: 0; }
+.oracle > .rot { padding: 9px 12px; border-bottom: 1px solid var(--linha); }
+.oracle .oc { padding: 10px 12px 12px; display: grid; gap: 9px; }
+.oracle .l1 { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.oracle .num { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 40px; line-height: .85; font-variant-numeric: tabular-nums; }
+.oracle .num small { font-family: var(--mono); font-stretch: 100%; font-size: 10px; font-weight: 400; letter-spacing: .16em; color: var(--apagado); margin-left: 6px; }
+.oracle .selo { font-size: 10px; letter-spacing: .16em; padding: 2px 6px; border: 1px solid currentColor; white-space: nowrap; }
+.oracle .selo.tentando { color: var(--amarelo); }
+.oracle .selo.tentando::before { content: "● "; animation: pisca 1.2s steps(1) infinite; }
+.oracle .selo.criada { color: var(--verde); }
+.oracle .selo.parado, .oracle .selo.sem { color: var(--vermelho); }
+.oracle .selo.aguardando { color: var(--apagado); }
+.oracle .trilha { display: grid; grid-template-columns: repeat(60, 1fr); gap: 2px; height: 16px; }
+.oracle .trilha i { background: #1f1f1f; }
+.oracle .trilha i.cap { background: #4a4a4a; }
+.oracle .trilha i.lento, .oracle .trilha i.rede { background: var(--amarelo); }
+.oracle .trilha i.ok { background: var(--verde); }
+.oracle .trilha i.erro { background: var(--vermelho); }
+.oracle .trilha i:last-child { box-shadow: 0 0 0 1px var(--texto); }
+.oracle .info { display: flex; justify-content: space-between; gap: 8px; color: var(--apagado); font-size: 10px; letter-spacing: .1em; }
+.oracle .info b { color: var(--texto); font-weight: 600; }
+.oracle .info .ruim { color: var(--vermelho); }
+.oracle .info .cmd { text-transform: none; }
+.grupo > .rot { padding: 9px 12px; border-bottom: 1px solid var(--linha); }
+.svc { display: grid; grid-template-columns: 10px 1fr auto 14px; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid #1c1c1c; position: relative; transition: background .2s var(--curva); }
+.svc:last-child { border-bottom: 0; }
+.svc::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--verde); transform: scaleY(0); transition: transform .3s var(--curva); }
+.svc:hover, .svc:focus-visible { background: var(--celula-2); }
+.svc:hover::before, .svc:focus-visible::before { transform: scaleY(1); }
+.svc.off { background: rgba(255,42,42,.06); }
+.svc.off::before { transform: scaleY(1); background: var(--vermelho); }
+.svc .pt { width: 7px; height: 7px; background: var(--verde); animation: farol 2.6s infinite; animation-delay: var(--d, 0s); }
+.svc.off .pt { background: var(--vermelho); animation: pisca 1s steps(1) infinite; }
+.svc .n { font-family: var(--grot); font-weight: 700; font-size: 14px; letter-spacing: -.005em; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svc .n small { display: block; font-family: var(--mono); font-weight: 400; font-size: 9.5px; color: var(--apagado); letter-spacing: .1em; text-transform: uppercase; margin-top: 1px; white-space: normal; }
+.svc .n small.end { color: #5d8f50; letter-spacing: .02em; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svc.off .n small.end { color: #b45a55; }
+.svc .num { font-size: 10.5px; color: var(--apagado); text-align: right; white-space: nowrap; }
+.svc .num b { color: var(--texto); font-weight: 700; margin-right: 3px; }
+.svc.off .num { color: var(--vermelho); }
+.svc.bk { background: rgba(255,210,63,.05); }
+.svc.bk::before { transform: scaleY(1); background: var(--amarelo); }
+.svc.bk .pt { background: var(--amarelo); animation: pisca 2s steps(1) infinite; }
+.svc.bk .n small.end { color: #a8913c; }
+.svc.bk .num { color: var(--amarelo); }
+.svc .seta { color: var(--apagado); opacity: 0; transform: translateX(-4px); transition: all .25s var(--curva); }
+.svc:hover .seta { opacity: 1; transform: none; color: var(--verde); }
+.tick { animation: tick .8s var(--curva); }
+
+/* aba ECONOMIA: cotações (Yahoo Finance) e juros/inflação (Banco Central), de /api/economia a cada 60 s.
+   Verde = subiu, vermelho = caiu (sempre com ▲/▼ junto). Comparação Ibovespa × S&P 500 em laranja/azul (par validado para daltonismo) */
+.eco { display: none; gap: var(--gap); }
+.aba-eco:not(.celular-deitado) .topo, .aba-eco:not(.celular-deitado) .extras, .aba-eco:not(.celular-deitado) .grupos { display: none; }
+.aba-eco:not(.celular-deitado) .eco, .celular-deitado.tela-4 .eco { display: grid; }
+.sobe { color: var(--verde); } .desce { color: var(--vermelho); }
+.cotas { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--gap); }
+.cota { display: grid; gap: 3px; align-content: start; }
+.cota .k { display: flex; justify-content: space-between; gap: 6px; color: var(--apagado); font-size: 9.5px; letter-spacing: .16em; white-space: nowrap; }
+.cota .k b { color: var(--texto); font-weight: 600; }
+.cota .v { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 32px; line-height: .95; font-variant-numeric: tabular-nums; white-space: nowrap; margin-top: 4px; }
+.cota .v small { font-size: 13px; color: var(--apagado); margin-right: 3px; }
+.cota svg { display: block; width: 100%; height: 30px; margin: 6px 0 2px; overflow: visible; }
+.cota polyline { fill: none; stroke: var(--verde); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.cota.baixa polyline { stroke: var(--vermelho); }
+.cota line { stroke: #3a3a3a; stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.cota .t { color: var(--apagado); font-size: 9px; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eco.fora .cota .v, .eco.fora .cota svg, .eco.fora .gr, .eco.fora .ranking .rk { opacity: .35; }
+.aviso-eco { color: var(--amarelo); }
+.eco-graficos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.faixas-eco { display: flex; gap: 2px; }
+.faixas-eco button { font: 600 9.5px var(--mono); letter-spacing: .14em; color: var(--apagado); background: transparent; border: 1px solid var(--linha); padding: 1px 7px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.faixas-eco button:hover { color: var(--texto); }
+.faixas-eco button[aria-pressed="true"] { color: var(--verde); border-color: #2c5b22; }
+.gr-topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 10px; color: var(--apagado); font-size: 10px; letter-spacing: .14em; }
+.gr-topo > b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 30px; line-height: .9; color: var(--texto); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.gr-topo > b small { font-size: 13px; color: var(--apagado); margin-right: 3px; }
+.gr-topo em { font-style: normal; color: var(--texto); }
+.gr-topo .leg { display: inline-flex; align-items: center; gap: 6px; color: var(--texto); font-size: 11px; }
+.gr-topo .leg i { width: 10px; height: 10px; background: var(--cor); }
+.gr-topo .leg b { font-weight: 700; }
+.gr { --altura: 260px; }
+.gr-caixa { position: relative; height: var(--altura); margin-left: 54px; border-left: 1px solid var(--linha); border-bottom: 1px solid var(--linha); touch-action: pan-y; }
+.gr-caixa svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gr .grade { stroke: #1d1d1d; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gr .gr-base { stroke: #4a4a4a; stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.gr .gr-area { fill: rgba(74,246,38,.07); }
+.gr .gr-linha { fill: none; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.gr-y { position: absolute; left: -58px; width: 50px; text-align: right; transform: translateY(-50%); color: var(--apagado); font-size: 9.5px; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gr-x { position: relative; height: 16px; margin-left: 54px; color: var(--apagado); font-size: 9.5px; letter-spacing: .08em; }
+.gr-x span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+.gr-x span:first-child { transform: none; } .gr-x span:last-child { transform: translateX(-100%); }
+.gr-caixa.com-fim, .gr-caixa.com-fim + .gr-x { margin-right: 76px; }
+.gr-fim { position: absolute; left: calc(100% + 6px); transform: translateY(-50%); white-space: nowrap; padding: 1px 5px; background: var(--celula); border-left: 3px solid var(--cor); color: var(--texto); font-size: 9.5px; letter-spacing: .12em; pointer-events: none; }
+.gr-cruz { position: absolute; top: 0; bottom: 0; width: 1px; background: #555; display: none; pointer-events: none; }
+.gr-pt { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 0 2px var(--celula); display: none; pointer-events: none; }
+.gr-dica { position: absolute; top: 6px; z-index: 2; display: none; padding: 6px 9px; background: #161616; border: 1px solid #333; font-size: 10.5px; letter-spacing: .06em; white-space: nowrap; pointer-events: none; }
+.gr-dica div { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.gr-dica div:first-child { margin-top: 0; color: var(--apagado); }
+.gr-dica i { width: 8px; height: 8px; background: var(--cor); }
+.gr-dica b { font-weight: 700; margin-left: auto; padding-left: 10px; }
+.gr.ativo .gr-cruz, .gr.ativo .gr-pt, .gr.ativo .gr-dica { display: block; }
+.eco-baixo { display: grid; grid-template-columns: 1.35fr 1fr 1.15fr; gap: var(--gap); margin-right: 200px; }  /* o Claudinho fica no canto */
+.ind { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.ind div { display: grid; gap: 3px; border-top: 1px dashed var(--linha); padding-top: 7px; }
+.ind span { color: var(--apagado); font-size: 9.5px; letter-spacing: .16em; }
+.ind b { font-family: var(--grot); font-stretch: 62%; font-weight: 800; font-size: 30px; line-height: .95; font-variant-numeric: tabular-nums; }
+.ind b small { font-size: 13px; color: var(--apagado); margin-left: 1px; }
+.ind em { font-style: normal; color: var(--apagado); font-size: 9.5px; letter-spacing: .1em; white-space: nowrap; }
+.pg { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; padding: 8px 0; border-top: 1px dashed var(--linha); }
+.pg small { grid-column: 1 / -1; }
+.pg:first-of-type { margin-top: 2px; }
+.pg b { font-family: var(--grot); font-weight: 800; font-size: 16px; letter-spacing: .02em; }
+.pg .selo { font-size: 10px; letter-spacing: .16em; padding: 2px 6px; border: 1px solid currentColor; align-self: center; justify-self: end; color: var(--apagado); }
+.pg .selo.aberto { color: var(--verde); }
+.pg .selo.aberto::before { content: "● "; animation: pisca 1.2s steps(1) infinite; }
+.pg em, .pg small { font-style: normal; color: var(--apagado); font-size: 10px; letter-spacing: .1em; }
+.pg em { color: var(--texto); }
+.rk { display: grid; grid-template-columns: 74px 1fr 64px; gap: 8px; align-items: center; padding: 3px 0; font-size: 10px; letter-spacing: .1em; }
+.rk:first-of-type { margin-top: 8px; }
+.rk > span { color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk s { position: relative; height: 8px; text-decoration: none; background: linear-gradient(var(--linha), var(--linha)) center / 1px 100% no-repeat; }
+.rk s i { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, var(--cor) 0 5px, transparent 5px 7px); }
+.rk em { font-style: normal; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 1180px) { .cotas { grid-template-columns: repeat(4, 1fr); } .eco-graficos, .eco-baixo { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .cotas { grid-template-columns: 1fr 1fr; } .eco-baixo { margin-right: 0; } .ind { grid-template-columns: 1fr 1fr; } .gr { --altura: 200px; } }
+/* iPhone deitado, tela 4: só a economia, compacta (sem a barra e sem o ranking, que repete as cotações) */
+.celular-deitado .ranking { display: none; }
+.celular-deitado .cotas { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.celular-deitado .cota { padding: 7px 8px; }
+.celular-deitado .cota .v { font-size: 24px; margin-top: 2px; }
+.celular-deitado .cota svg { height: 18px; margin: 4px 0 0; }
+.celular-deitado .cota .t { display: none; }
+.celular-deitado .eco-graficos { grid-template-columns: 1fr 1fr; }
+.celular-deitado .gr-topo { margin: 4px 0 6px; } .celular-deitado .gr-topo > b { font-size: 22px; }
+.celular-deitado .gr { --altura: 100px; }
+.celular-deitado .eco-baixo { grid-template-columns: 1.3fr 1fr; margin-right: 130px; }
+.celular-deitado .ind { margin-top: 4px; } .celular-deitado .ind b { font-size: 22px; } .celular-deitado .ind em { display: none; }
+.celular-deitado .pg { grid-template-columns: 64px auto 1fr; align-items: center; padding: 5px 0; } .celular-deitado .pg small { display: none; }
+.celular-deitado .pg .selo { justify-self: start; } .celular-deitado .pg em { text-align: right; }
+
+/* faixas rolantes: logs no topo, notícias embaixo */
+/* faixa de borda a borda da tela: o fundo verde/branco do rótulo vai até a borda esquerda (a letra fica dentro da área segura)
+   e o texto rolante entra pela borda direita, de fora da tela (passa por trás do notch/cantos do iPhone deitado) */
+.faixa { position: fixed; left: 0; right: 0; z-index: 40; height: 28px; background: var(--celula); }
+.faixa .trilho { height: 100%; display: flex; align-items: center; overflow: hidden; }
+.faixa.cima { top: 0; border-bottom: 1px solid var(--linha); }
+.faixa.baixo { bottom: 0; border-top: 1px solid var(--linha); }
+/* aberto como app (tela cheia) o fim da tela tem a barrinha de início e os cantos arredondados: a faixa sobe e o fundo continua até a borda */
+.faixa.baixo { height: calc(28px + var(--fundo-baixo)); padding-bottom: var(--fundo-baixo); }
+:root { --fundo-baixo: env(safe-area-inset-bottom); }
+/* iPhone em pé: a faixa desce o máximo — fica 30% da margem (≈10 px) acima da borda, o bastante para passar por cima da barrinha de início;
+   o NOTÍCIAS afasta 20 px da esquerda por causa do canto arredondado */
+@media (max-width: 640px) { :root { --fundo-baixo: calc(env(safe-area-inset-bottom) * .3); } .faixa.baixo .trilho > b { padding-left: 20px; } }
+.faixa .trilho > b { position: relative; z-index: 1; flex: none; height: 100%; display: grid; place-items: center; padding: 0 12px 0 calc(12px + env(safe-area-inset-left)); font-size: 10px; letter-spacing: .16em; color: #0a0a0a; background: var(--verde); }
+.faixa.baixo .trilho > b { background: var(--texto); }
+/* iPhone deitado: embaixo não tem notch, só o canto arredondado — o NOTÍCIAS encosta mais na borda (o LOG, em cima, continua afastado) */
+.celular-deitado .faixa.baixo .trilho > b { padding-left: 24px; }
+.faixa .rolo { display: flex; gap: 42px; padding-left: 42px; white-space: nowrap; font-size: 10.5px; color: var(--apagado); animation: rola var(--tempo, 80s) linear infinite; will-change: transform; }
+.faixa:hover .rolo { animation-play-state: paused; }
+.faixa .rolo > * { display: inline-flex; gap: 8px; align-items: center; }
+.faixa .rolo i { font-style: normal; padding: 1px 6px; border: 1px solid var(--linha); color: var(--texto); font-size: 9.5px; letter-spacing: .12em; }
+.faixa .rolo .alerta i { border-color: var(--vermelho); color: var(--vermelho); }
+.faixa .rolo .ok i { border-color: #2c5b22; color: var(--verde); }
+.faixa .rolo em { font-style: normal; color: var(--texto); text-transform: none; letter-spacing: 0; font-size: 11.5px; }
+.faixa .rolo .alerta em { color: #ffb3ad; }
+.faixa .rolo a:hover em { color: var(--verde); text-decoration: underline; }
+
+/* glitch de tempos em tempos */
+.glitch .estado h2 { animation: treme .42s steps(2) both; }
+.glitch .estado h2::before, .glitch .estado h2::after { content: attr(data-t); position: absolute; inset: 0; white-space: pre-line; pointer-events: none; }
+.glitch .estado h2::before { color: var(--vermelho); clip-path: inset(18% 0 58% 0); transform: translate(-5px, 0); animation: fatia1 .42s steps(3) both; }
+.glitch .estado h2::after { color: #2ef2ff; clip-path: inset(62% 0 12% 0); transform: translate(5px, 0); animation: fatia2 .42s steps(3) both; mix-blend-mode: screen; }
+.glitch .hud { animation: chacoalha .3s steps(2) both; }
+.ruido { position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: 0; background: linear-gradient(transparent 0 40%, rgba(255,255,255,.06) 40% 41%, transparent 41% 72%, rgba(74,246,38,.08) 72% 73.5%, transparent 73.5%); }
+.glitch .ruido { animation: pisca-ruido .4s steps(3) both; }
+
+/* Claudinho: mascote no canto. Roupa do clima (data-clima), skin (data-skin) e gracinhas (classe acao-*) */
+.claudinho { position: fixed; right: calc(20px + env(safe-area-inset-right)); bottom: calc(38px + env(safe-area-inset-bottom)); z-index: 45; width: 180px; cursor: pointer; animation: chega 1s var(--curva) .8s both; }
+.claudinho svg { display: block; width: 100%; height: auto; overflow: visible; }
+.claudinho .corpo { animation: balanca 2.8s ease-in-out infinite; }
+.claudinho .braco { transform-box: fill-box; transform-origin: 0% 100%; animation: tchau 1.4s ease-in-out infinite; }
+.claudinho .olho { transform-box: fill-box; transform-origin: 50% 50%; animation: pisca-olho 4.6s infinite; }
+.claudinho .balao { position: absolute; right: 70%; bottom: 62%; padding: 5px 10px; background: var(--texto); color: #0a0a0a; font: 800 12px var(--mono); letter-spacing: .1em; white-space: nowrap;
+  opacity: 0; transform: translateY(6px); transition: opacity .3s var(--curva), transform .3s var(--curva); pointer-events: none; }
+.claudinho .balao::after { content: ""; position: absolute; right: -6px; bottom: 5px; border: 6px solid transparent; border-left-color: var(--texto); border-right: 0; }
+.claudinho.fala .balao, .claudinho:hover .balao { opacity: 1; transform: none; }
+/* roupa conforme o clima (data-clima no .claudinho; ?clima=sol|chuva|tempestade|nublado|neblina|frio|noite força um) */
+.claudinho .ac, .claudinho .braco-fixo { display: none; }
+.claudinho[data-clima="sol"] .sol, .claudinho[data-clima="chuva"] .chuva, .claudinho[data-clima="tempestade"] .tempestade,
+.claudinho[data-clima="nublado"] .nublado, .claudinho[data-clima="neblina"] .neblina, .claudinho[data-clima="frio"] .frio, .claudinho[data-clima="noite"] .noite { display: inline; }
+.claudinho[data-clima="chuva"] .braco, .claudinho[data-clima="tempestade"] .braco, .claudinho[data-clima="noite"] .braco { display: none; }
+.claudinho[data-clima="chuva"] .braco-fixo, .claudinho[data-clima="tempestade"] .braco-fixo, .claudinho[data-clima="noite"] .braco-fixo { display: inline; }
+.claudinho[data-clima="noite"] .olho { animation: none; transform: scaleY(.35) translateY(1px); }
+.claudinho[data-clima="frio"] .corpo { animation: tremor .18s steps(2) infinite; }
+.claudinho .gota { animation: gota 1s linear infinite; }
+.claudinho .gota.alta { animation-name: gota-alta; }
+.claudinho .raio { animation: raio 3.2s steps(1) infinite; }
+.claudinho .gira-sol { transform-box: fill-box; transform-origin: 50% 50%; animation: gira 14s linear infinite; }
+.claudinho .nuvem-anda { animation: nuvem 7s ease-in-out infinite alternate; }
+.claudinho .faixa-nevoa { animation: nuvem 5s ease-in-out infinite alternate; }
+.claudinho .faixa-nevoa + .faixa-nevoa { animation-duration: 6.5s; animation-direction: alternate-reverse; }
+.claudinho .estrela { animation: pisca 1.6s steps(1) infinite; }
+.claudinho .estrela + .estrela { animation-delay: .7s; }
+.claudinho .zz { font: 700 2.2px var(--mono); fill: var(--texto); animation: zz 3s ease-in-out infinite; }
+/* skins: só uma por vez; com skin, a roupa do clima no corpo some (céu e guarda-chuva ficam). ?skin=nome força uma */
+.claudinho .sk, .claudinho .caneca { display: none; }
+.claudinho[data-skin="hacker"] .sk-hacker, .claudinho[data-skin="astronauta"] .sk-astronauta, .claudinho[data-skin="chef"] .sk-chef, .claudinho[data-skin="pirata"] .sk-pirata,
+.claudinho[data-skin="cowboy"] .sk-cowboy, .claudinho[data-skin="mago"] .sk-mago, .claudinho[data-skin="dj"] .sk-dj, .claudinho[data-skin="rei"] .sk-rei,
+.claudinho[data-skin="ninja"] .sk-ninja, .claudinho[data-skin="mib"] .sk-mib, .claudinho[data-skin="mj"] .sk-mj, .claudinho[data-skin="ryu"] .sk-ryu, .claudinho[data-skin="juice"] .sk-juice, .claudinho[data-skin="senna"] .sk-senna, .claudinho[data-skin="prateado"] .sk-prateado, .claudinho[data-skin="alerta"] .sk-alerta, .claudinho[data-skin="backup"] .sk-backup, .claudinho[data-skin="halloween"] .sk-halloween,
+.claudinho[data-skin="natal"] .sk-natal, .claudinho[data-skin="anonovo"] .sk-anonovo, .claudinho[data-skin="junina"] .sk-junina,
+.claudinho.festa .sk-festa, .claudinho[data-skin="anonovo"] .sk-festa { display: inline; }
+.claudinho[data-skin]:not([data-skin=""]) .corpo .ac { display: none; }
+.claudinho .nome { position: absolute; right: 0; top: -6px; color: var(--apagado); font-size: 9px; letter-spacing: .16em; white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.claudinho .nome::before { content: "▮ "; color: var(--verde); }
+.claudinho:hover .nome { opacity: 1; }
+.claudinho[data-skin="dj"] .corpo { animation: bob .5s ease-in-out infinite; }
+.claudinho[data-skin="alerta"] .corpo { animation: tremor .18s steps(2) infinite; }
+.claudinho[data-skin="alerta"] .braco { animation-duration: .45s; }
+/* alerta acorda o Claudinho de noite */
+.claudinho[data-skin="alerta"][data-clima="noite"] .olho { animation: pisca-olho 4.6s infinite; transform: none; }
+.claudinho[data-skin="alerta"][data-clima="noite"] .braco { display: inline; }
+.claudinho[data-skin="alerta"][data-clima="noite"] .braco-fixo, .claudinho[data-skin="alerta"] .zz { display: none; }
+.claudinho .sirene { animation: sirene .5s steps(1) infinite; }
+.claudinho .scan { animation: scan 1.6s linear infinite; }
+.claudinho .bit { font: 700 2px var(--mono); fill: var(--verde); animation: cai 2.4s linear infinite; }
+.claudinho .nota { font: 700 3px var(--grot); fill: var(--verde); animation: zz 2.2s ease-in-out infinite; }
+.claudinho .carrega { transform-box: fill-box; transform-origin: 0 50%; animation: carrega 2.4s steps(8) infinite; }
+.claudinho .confete { animation: confete 1.8s linear infinite; }
+.claudinho .fita { animation: nuvem 1.2s ease-in-out infinite alternate; }
+.claudinho .vapor { animation: vapor 1.2s ease-out infinite; }
+.claudinho .brilho { animation: brilho 1.1s steps(1) infinite; }
+/* Ryu: base de luta; hadouken (bola atravessa a tela), shoryuken e tatsumaki */
+.claudinho[data-skin="ryu"] .corpo { animation: bob .9s ease-in-out infinite; }
+.claudinho .maos, .claudinho .punho, .claudinho .microfone, .claudinho .rimas, .claudinho .nove { display: none; }
+.claudinho .hadouken { position: absolute; right: 80%; bottom: 30%; width: 8.5%; aspect-ratio: 1; background: #c8f1ff; opacity: 0; pointer-events: none;
+  box-shadow: 0 0 0 3px #4fb4ff, 0 0 0 5px rgba(46,120,255,.45), 0 0 16px 6px rgba(46,155,255,.55); }
+.claudinho .hadouken::after { content: ""; position: absolute; left: 115%; top: 22%; width: 70%; height: 56%; background: rgba(79,180,255,.45); box-shadow: 9px 0 0 -1px rgba(79,180,255,.25); }
+.claudinho.acao-hadouken .maos, .claudinho.acao-shoryuken .punho { display: inline; }
+.claudinho.acao-hadouken .braco, .claudinho.acao-shoryuken .braco { display: none; }
+.claudinho.acao-hadouken .acao { animation: hadouken 2.4s var(--curva); }
+.claudinho.acao-hadouken .carga { animation: carga 2.4s steps(1); }
+.claudinho.acao-hadouken .hadouken { animation: bola 2.4s linear; }
+.claudinho.acao-shoryuken .acao { animation: shoryuken 1.3s var(--curva); }
+.claudinho.acao-tatsumaki .acao { animation: tatsumaki 1.6s linear; }
+/* 999 (Juice WRLD): 999 roxos subindo; freestyle no microfone e o pingente que brilha */
+.claudinho .noves { font: 700 1.6px var(--mono); fill: #a77bff; animation: zz 2.6s ease-in-out infinite; }
+.claudinho.acao-freestyle .microfone, .claudinho.acao-freestyle .braco-fixo, .claudinho.acao-freestyle .rimas, .claudinho.acao-corrente .nove { display: inline; }
+.claudinho.acao-freestyle .braco { display: none; }
+.claudinho.acao-freestyle .corpo { animation: bob .3s ease-in-out infinite; }
+.claudinho.acao-corrente .pingente .brilho { animation-duration: .25s; }
+.claudinho.acao-corrente .acao { animation: estica 1.8s ease-in-out; }
+/* Senna: acelera (inclina e deixa rastro) e a volta da vitória com a bandeira */
+.claudinho .bandeira, .claudinho .rastro { display: none; }
+.claudinho.acao-bandeira .bandeira, .claudinho.acao-bandeira .braco-fixo, .claudinho.acao-acelera .rastro { display: inline; }
+.claudinho.acao-bandeira .braco { display: none; }
+.claudinho.acao-bandeira .acao { animation: danca .5s steps(2) 6; }
+.claudinho .pano { transform-box: fill-box; transform-origin: 0 50%; animation: tremula .4s ease-in-out infinite alternate; }
+.claudinho.acao-acelera .acao { animation: acelera 2.2s var(--curva); }
+.claudinho .carro { position: absolute; right: 0; bottom: -3%; width: 92%; aspect-ratio: 48 / 14; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 14' shape-rendering='crispEdges'%3E%3Crect x='0' y='11' width='7' height='1.4' fill='%23d71920'/%3E%3Crect x='0' y='9.4' width='1' height='3.2' fill='%23f4f2ec'/%3E%3Crect x='3' y='9.6' width='12' height='1.6' fill='%23d71920'/%3E%3Crect x='6' y='9.6' width='9' height='.5' fill='%23f4f2ec'/%3E%3Crect x='12' y='8' width='23' height='1.8' fill='%23d71920'/%3E%3Crect x='12' y='9.8' width='23' height='1.8' fill='%23f4f2ec'/%3E%3Crect x='21' y='6.6' width='6' height='1.4' fill='%23d71920'/%3E%3Crect x='27' y='7.2' width='6' height='.8' fill='%23d71920'/%3E%3Crect x='21' y='5.6' width='3' height='1' fill='%23f4f2ec'/%3E%3Crect x='23' y='10' width='13' height='2' fill='%23f4f2ec'/%3E%3Crect x='23' y='9.6' width='13' height='.5' fill='%23d71920'/%3E%3Crect x='17' y='5' width='3.6' height='3' fill='%23ffd200'/%3E%3Crect x='17' y='6' width='3.6' height='.45' fill='%23009b3a'/%3E%3Crect x='17' y='6.45' width='1.4' height='.55' fill='%232b3340'/%3E%3Crect x='17' y='7' width='3.6' height='.6' fill='%231d4fb8'/%3E%3Crect x='15.6' y='7.6' width='1.6' height='.5' fill='%2318181b'/%3E%3Crect x='6' y='7.2' width='6.4' height='6.8' fill='%2318181b'/%3E%3Crect x='8' y='9.6' width='2.4' height='2' fill='%233a3a40'/%3E%3Crect x='34' y='5.8' width='8.4' height='8.2' fill='%2318181b'/%3E%3Crect x='36.8' y='8.8' width='2.8' height='2.4' fill='%233a3a40'/%3E%3Crect x='41' y='1.4' width='7' height='2.6' fill='%23d71920'/%3E%3Crect x='41' y='1.4' width='7' height='.7' fill='%23f4f2ec'/%3E%3Crect x='40.6' y='1' width='.6' height='5.4' fill='%2318181b'/%3E%3Crect x='47.4' y='1' width='.6' height='5.4' fill='%2318181b'/%3E%3Crect x='43.8' y='4' width='1' height='4' fill='%2318181b'/%3E%3Crect x='42' y='11.8' width='3' height='1' fill='%233a3a40'/%3E%3C/svg%3E") no-repeat center / contain; image-rendering: pixelated; opacity: 0; pointer-events: none; z-index: 1; }
+.claudinho.acao-acelera .carro { animation: carro 2.2s cubic-bezier(.5, 0, .9, .6); }
+.claudinho.acao-acelera .rastro rect { animation: rastro .3s linear infinite; }
+/* Freddie Mercury Prateado (Pânico): pintado de prata da cabeça aos pés; Ê-Ô com o meio pedestal e a dança da mosca varejeira */
+.claudinho[data-skin="prateado"] .pele { fill: #c3c8cf; }
+.claudinho .pedestal, .claudinho .mosca { display: none; }
+.claudinho.acao-eo .pedestal, .claudinho.acao-eo .braco-fixo, .claudinho.acao-varejeira .mosca { display: inline; }
+.claudinho.acao-eo .braco { display: none; }
+.claudinho.acao-eo .acao { animation: estica 1.6s ease-in-out 2; }
+.claudinho.acao-varejeira .acao { animation: danca .14s steps(2) 22; }
+.claudinho.acao-varejeira .mosca { animation: mosca .6s steps(4) infinite; }
+.claudinho .opera { display: none; }
+.claudinho.acao-opera .opera { display: inline; }
+.claudinho.acao-opera .acao { animation: estica 1.1s ease-in-out 3; }
+.claudinho.acao-fugiu .acao { animation: fugiu 4.4s var(--curva); }
+.claudinho.acao-ofusca .pele { animation: ofusca .45s steps(2) 5; }
+.claudinho.acao-ofusca .sk-prateado .brilho { animation-duration: .2s; }
+@keyframes fugiu { 0%, 100% { transform: none; } 6% { transform: translateX(-.8px) scale(1.06, .94); } 25%, 45% { transform: translateX(26px); } 55% { transform: translateX(-.6px); } 62% { transform: translateY(-1.6px); } 70% { transform: none; } }
+@keyframes ofusca { 0% { fill: #c3c8cf; } 100% { fill: #ffffff; } }
+@keyframes mosca { 0% { transform: translate(0, 0); } 25% { transform: translate(-2px, -1.5px); } 50% { transform: translate(-4px, .5px); } 75% { transform: translate(-1.5px, 1.2px); } }
+/* gracinhas: uma de cada vez, a cada 12–30 s (não dormindo) */
+.claudinho .acao { transform-box: fill-box; transform-origin: 50% 100%; }
+.claudinho.acao-pulo .acao { animation: pulo .7s var(--curva) 2; }
+.claudinho.acao-danca .acao { animation: danca .4s steps(2) 6; }
+.claudinho.acao-estica .acao { animation: estica 1.5s ease-in-out; }
+.claudinho.acao-vira .acao { animation: vira 1.3s steps(1); }
+.claudinho.acao-olha .olhos { animation: olha 2.6s steps(1); }
+.claudinho.acao-cafe .caneca, .claudinho.acao-cafe .braco-fixo { display: inline; }
+.claudinho.acao-cafe .braco { display: none; }
+.claudinho.troca svg { animation: troca .45s steps(3); }
+/* MIB: saca o neuralizador, clarão na tela toda e o painel volta "esquecido" (embaçado); o Claudinho fica na frente do clarão */
+.claudinho .neuralizador { display: none; }
+.claudinho.acao-flash .neuralizador, .claudinho.acao-flash .braco-fixo { display: inline; }
+.claudinho.acao-flash .braco { display: none; }
+.flash { position: fixed; inset: 0; z-index: 44; pointer-events: none; background: #fff; opacity: 0; }
+.flash.dispara { animation: flash 1s ease-out; }
+.esquecido main.hud, .esquecido .faixa { animation: esquece 2.2s var(--curva); }
+.glitch .claudinho svg { filter: drop-shadow(-2px 0 rgba(255,42,42,.8)) drop-shadow(2px 0 rgba(46,242,255,.8)); }
+.claudinho .olhos-x, .claudinho .careta, .claudinho .suor, .claudinho .raiva, .claudinho .soneca-z, .claudinho .pacote, .claudinho .espirro,
+.claudinho .assovio, .claudinho .pum, .claudinho .cabo-extra { display: none; }
+/* chapéu alto na chuva: a copa do guarda-chuva sobe e o cabo cresce */
+.claudinho[data-alto] .copa { transform: translateY(-5px); }
+.claudinho[data-alto] .cabo-extra { display: inline; }
+.claudinho[data-calor] .suor { display: inline; }
+.claudinho .pum { transform-box: fill-box; transform-origin: 100% 100%; }
+.claudinho.acao-piao .acao { animation: piao .3s linear 4; }
+.claudinho.acao-tonto .olhos { display: none; }
+.claudinho.acao-tonto .olhos-x { display: inline; }
+.claudinho.acao-tonto .acao { animation: bebado .5s ease-in-out infinite alternate; }
+.claudinho.acao-espirro .acao { animation: espirro 1.6s ease-in-out; }
+.claudinho.acao-espirro .espirro { display: inline; animation: espirra 1.6s ease-out; }
+.claudinho.acao-tropeco .acao { animation: tropeco 2.6s var(--curva); }
+.claudinho.acao-soneca .olho, .claudinho.acao-impaciente .olho { animation: none; transform: scaleY(.35) translateY(1px); }
+.claudinho.acao-soneca .soneca-z, .claudinho.acao-soneca .braco-fixo, .claudinho.acao-careta .careta, .claudinho.acao-assobia .assovio, .claudinho.acao-bravo .raiva { display: inline; }
+.claudinho.acao-soneca .braco { display: none; }
+.claudinho.acao-soneca .corpo { animation: respira 2.5s ease-in-out infinite; }
+.claudinho.acao-susto .acao { animation: susto .5s var(--curva) 2; }
+.claudinho.acao-susto .olho { animation: none; transform: scale(1.35); }
+.claudinho.acao-moonwalk .acao { animation: moonwalk 2.4s steps(12); }
+.claudinho.acao-ponta .acao { animation: ponta 1.8s var(--curva); }
+.claudinho.acao-careta .olho { animation: none; transform: scaleY(.5); }
+.claudinho.acao-pum .pum { display: inline; animation: pum 2.8s ease-out both; }
+.claudinho.acao-pum .olhos { animation: olha-lado 2.8s steps(1); }
+.claudinho.acao-assobia .olhos { animation: olha-cima 2.6s steps(1); }
+.claudinho.acao-pacote .pacote { display: inline; animation: pacote 1s ease-in-out 2; }
+.claudinho.acao-impaciente .pe { animation: bate-pe .3s steps(2) 8; }
+.claudinho.acao-selfie svg { animation: flash 1.4s ease-out both; }
+.claudinho.acao-selfie .acao { animation: selfie 1.4s steps(1); }
+.claudinho.acao-bravo .pele { fill: #ff4a3a; }
+.claudinho.acao-bravo .corpo { animation: tremor .12s steps(2) infinite; }
+@keyframes piao { 0%, 100% { transform: scaleX(1); } 25% { transform: scaleX(.15); } 50% { transform: scaleX(-1); } 75% { transform: scaleX(.15); } }
+@keyframes bebado { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes espirro { 0%, 100% { transform: none; } 55% { transform: rotate(-6deg) scale(.97, 1.06); } 62% { transform: translateX(-1px) rotate(6deg) scale(1.08, .9); } 75% { transform: none; } }
+@keyframes espirra { 0%, 58% { opacity: 0; transform: none; } 62% { opacity: 1; } 100% { opacity: 0; transform: translateX(-3px); } }
+@keyframes tropeco { 0%, 100% { transform: none; } 12% { transform: rotate(10deg); } 28%, 72% { transform: rotate(-90deg); } 86% { transform: rotate(8deg); } }
+@keyframes respira { 50% { transform: translateY(.3px); } }
+@keyframes susto { 0%, 100% { transform: none; } 40% { transform: translateY(-3px) scale(1.1); } }
+@keyframes ponta { 0%, 100% { transform: none; } 15% { transform: translateX(.4px) rotate(4deg); } 30%, 80% { transform: translateY(-1.2px) scale(.96, 1.08); } }
+@keyframes brilho { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+@keyframes hadouken { 0%, 100% { transform: none; } 12%, 32% { transform: translateX(.7px) scale(1.04, .94); } 38%, 70% { transform: translateX(-.8px) scale(.97, 1.02); } }
+@keyframes carga { 0%, 12%, 38%, 100% { opacity: 0; } 14%, 22%, 30% { opacity: 1; } 18%, 26%, 34% { opacity: .3; } }
+@keyframes bola { 0%, 36% { opacity: 0; transform: translateX(0) scale(.3); } 38% { opacity: 1; transform: translateX(-6px) scale(1); } 99% { opacity: 1; transform: translateX(-110vw) scale(1.15); } 100% { opacity: 0; } }
+@keyframes shoryuken { 0%, 100% { transform: none; } 18% { transform: translateY(.3px) scale(1.06, .9); } 45% { transform: translateY(-3.6px) rotate(-14deg); } 72% { transform: translateY(-1.6px) rotate(-6deg); } }
+@keyframes tatsumaki { 0%, 100% { transform: none; } 12% { transform: translateY(-2px); } 25%, 55% { transform: translateY(-2.2px) scaleX(-1); } 40%, 70% { transform: translateY(-2.2px) scaleX(1); } 85% { transform: translateY(-1px) scaleX(-1); } }
+@keyframes carro { 0%, 30% { opacity: 0; transform: translateX(40%); } 34% { opacity: 1; transform: translateX(20%); } 99% { opacity: 1; transform: translateX(-115vw); } 100% { opacity: 0; } }
+@keyframes acelera { 0%, 100% { transform: none; } 15% { transform: translateX(.5px) scale(1.04, .95); } 35%, 75% { transform: translateX(-1.6px) skewX(-10deg); } }
+@keyframes rastro { from { opacity: .9; transform: translateX(0); } to { opacity: 0; transform: translateX(2px); } }
+@keyframes tremula { from { transform: skewY(-6deg); } to { transform: skewY(6deg) scaleX(.92); } }
+@keyframes moonwalk { 0%, 100% { transform: none; } 50% { transform: translateX(-4px) rotate(-4deg); } }
+@keyframes pum { 0% { opacity: 0; transform: scale(.4); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(-2px, -1px) scale(1.6); } }
+@keyframes olha-lado { 0%, 100% { transform: none; } 25%, 85% { transform: translateX(-.7px); } }
+@keyframes olha-cima { 0%, 100% { transform: none; } 10%, 90% { transform: translate(.4px, -.5px); } }
+@keyframes pacote { 0%, 100% { transform: none; } 50% { transform: translateY(-6px); } }
+@keyframes bate-pe { 50% { transform: translateY(-.6px); } }
+@keyframes flash { 0%, 15%, 100% { filter: none; } 20% { filter: brightness(2.6) drop-shadow(0 0 6px #fff); } }
+@keyframes selfie { 0%, 100% { transform: none; } 10%, 60% { transform: rotate(-6deg); } }
+@keyframes bob { 50% { transform: translateY(-.5px); } }
+@keyframes sirene { 50% { fill: #2ef2ff; } }
+@keyframes flash { 0% { opacity: 0; } 6% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes esquece { 0% { filter: blur(10px) grayscale(1); opacity: .25; } 100% { filter: none; opacity: 1; } }
+@keyframes scan { from { transform: translateX(0); } to { transform: translateX(6.4px); } }
+@keyframes cai { from { opacity: 0; transform: translateY(-2px); } 20% { opacity: 1; } to { opacity: 0; transform: translateY(6px); } }
+@keyframes carrega { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes confete { from { opacity: 0; transform: translateY(0); } 10% { opacity: 1; } to { opacity: 0; transform: translateY(15px); } }
+@keyframes vapor { from { opacity: 0; transform: translateY(0); } 30% { opacity: .8; } to { opacity: 0; transform: translateY(-2px); } }
+@keyframes pulo { 0%, 100% { transform: none; } 15% { transform: scale(1.08, .88); } 45% { transform: translateY(-2.4px) scale(.95, 1.06); } 75% { transform: scale(1.05, .93); } }
+@keyframes danca { 0% { transform: translateX(-.6px) rotate(-4deg); } 100% { transform: translateX(.6px) rotate(4deg); } }
+@keyframes estica { 0%, 100% { transform: none; } 40%, 60% { transform: scale(.94, 1.14); } }
+@keyframes vira { 0%, 100% { transform: none; } 25%, 75% { transform: scaleX(-1); } }
+@keyframes olha { 0%, 100% { transform: none; } 15% { transform: translateX(-.7px); } 50% { transform: translateX(.7px); } 80% { transform: translateY(-.4px); } }
+@keyframes troca { 0% { opacity: .2; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.06); filter: drop-shadow(0 0 3px var(--verde)); } 100% { transform: none; } }
+@keyframes chega { from { opacity: 0; transform: translateY(20px); } }
+@keyframes balanca { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.4px); } }
+@keyframes tchau { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(28deg); } }
+@keyframes pisca-olho { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.15); } }
+@keyframes tremor { 0% { transform: translateX(-.12px); } 100% { transform: translateX(.12px); } }
+@keyframes gota { from { transform: translateY(-4px); opacity: 0; } 15% { opacity: 1; } to { transform: translateY(15px); opacity: .9; } }
+@keyframes gota-alta { from { transform: translateY(-4px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(3px); opacity: 0; } }
+@keyframes raio { 0%, 6%, 12%, 100% { opacity: 0; } 3%, 9% { opacity: 1; } }
+@keyframes nuvem { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(1.5px, -3px); } }
+@media (max-width: 640px) { .claudinho { right: 8px; bottom: calc(34px + var(--fundo-baixo)); width: 100px; pointer-events: none; } .claudinho .balao { font-size: 10px; } .claudinho .nome { display: none; } }
+@media (max-width: 640px) { .uptime { flex-wrap: wrap; } .uptime b { font-size: 22px; } }
+.celular-deitado .claudinho { width: 120px; }
+/* espaço vazio no fim da página do tamanho do Claudinho, para ele não tapar os últimos serviços */
+html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250px; }
+.tablet:not(.aba-eco) .hud { padding-bottom: 150px; } .tablet .claudinho { width: 130px; }
+@media (max-width: 640px) { html:not(.celular-deitado) .hud { padding-bottom: 150px; } }
+/* iPhone deitado: carrossel de 4 telas sem rolagem (1: barra + estado/host/SP + faixa da Oracle; 2: serviços com letra maior; 3: barra + chave/discos/internet/FURIA/ASF; 4: economia).
+   Com 1000 px a regra de 1180 px valeria, então o layout de colunas do PC é repetido aqui */
+.celular-deitado .hud { padding: 36px calc(14px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+.celular-deitado .barra { grid-template-columns: auto auto 1fr auto; }
+.celular-deitado .barra .info { display: flex; } .celular-deitado .barra .sub { display: block; }
+.celular-deitado .barra .info .longa { display: none; } .celular-deitado .barra .info .curta { display: inline; }
+.celular-deitado .busca { display: none; }
+.celular-deitado .topo { grid-template-columns: 1.15fr 1.25fr 1.6fr; }
+.celular-deitado .cidade { grid-column: auto; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.celular-deitado .grupos { grid-template-columns: repeat(4, 1fr); }
+.celular-deitado .svc .n small.end { display: none; }
+.celular-deitado .estado h2 { font-size: 56px; }
+/* metrô numa linha só (as 7 linhas dividem a largura), feriado sem quebrar o rótulo, cursor junto do texto */
+.celular-deitado .linhas { flex-wrap: nowrap; } .celular-deitado .linhas span { flex: 1 1 0; min-width: 0; padding: 0; }
+.celular-deitado .mini .k { letter-spacing: .04em; white-space: nowrap; } .celular-deitado .dsem { display: none; }
+.celular-deitado .estado p { font-size: 11px; }
+.celular-deitado .radar { width: 88px; height: 88px; }
+.celular-deitado #boot { display: none; }
+.celular-deitado:not(.tela-2) .grupos { display: block; }
+.celular-deitado:not(.tela-2) .grupo, .celular-deitado.tela-2 .oracle { display: none; }
+.celular-deitado .oracle { display: grid; grid-template-columns: 150px 1fr; margin-right: 130px; }  /* o Claudinho fica no canto */
+.celular-deitado .oracle > .rot { flex-direction: column; justify-content: center; gap: 4px; border-bottom: 0; border-right: 1px solid var(--linha); }
+.celular-deitado .oracle .oc { grid-template-columns: auto 1fr; align-items: center; gap: 6px 22px; padding: 8px 12px; }
+.celular-deitado .oracle .num { font-size: 32px; }
+.celular-deitado .oracle .trilha { height: 14px; }
+.celular-deitado .oracle .info { font-size: 11px; }
+.celular-deitado .grupo > .rot { font-size: 12px; }
+.celular-deitado .svc { grid-template-columns: 10px 1fr auto; padding: 4px 12px; }
+.celular-deitado .svc .pt { width: 9px; height: 9px; }
+.celular-deitado .svc .n { font-size: 17px; }
+.celular-deitado .svc .n small { font-size: 11px; letter-spacing: .06em; line-height: 1.2; } .celular-deitado .svc .n small .ct { display: none; }
+.celular-deitado .svc .seta { display: none; }
+.celular-deitado .svc .num { font-size: 12px; letter-spacing: .06em; line-height: 1.25; }
+.celular-deitado .svc .num b { display: block; margin-right: 0; font-size: 14px; }
+.celular-deitado .svc .num { font-size: 10.5px; line-height: 1.15; }
+.celular-deitado .svc .num .up { font-size: 9px; margin-top: 1px; }
+.celular-deitado.tela-2 .barra, .celular-deitado.tela-2 .topo, .celular-deitado.tela-3 .topo, .celular-deitado.tela-3 .grupos { display: none; }
+/* tela 3: barra + chave, discos, internet, FURIA e ASF em 2 linhas */
+.celular-deitado:not(.tela-3) .extras { display: none; }
+.celular-deitado .extras { grid-template-columns: 1.35fr 1fr 1fr; }
+.celular-deitado .chave { grid-row: span 2; grid-column: auto; }
+.celular-deitado .st-linha, .tablet .st-linha { height: 24px; margin-top: 6px; } .celular-deitado .st-eixo, .tablet .st-eixo { display: none; }
+.celular-deitado .rede, .tablet .rede { margin-top: 7px; padding-top: 6px; } .celular-deitado .rede-linha, .tablet .rede-linha { height: 12px; margin-top: 3px; }
+.paginas { display: none; }
+.celular-deitado .paginas { display: flex; align-items: center; gap: 10px; position: fixed; left: 50%; bottom: calc(31px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 41; }
+.paginas .tracos { display: flex; gap: 6px; padding: 7px 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.paginas button { font: 600 10px var(--mono); letter-spacing: .14em; color: var(--verde); background: var(--celula); border: 1px solid #2c5b22; padding: 2px 7px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.paginas button.parado { color: var(--apagado); border-color: var(--linha); }
+.paginas i { width: 22px; height: 3px; background: var(--linha); }
+.celular-deitado:not(.tela-2):not(.tela-3):not(.tela-4) .paginas i:nth-child(1), .celular-deitado.tela-2 .paginas i:nth-child(2),
+.celular-deitado.tela-3 .paginas i:nth-child(3), .celular-deitado.tela-4 .paginas i:nth-child(4) { background: var(--verde); }
+/* tela 4 (economia): esconde o resto; fica aqui embaixo para vencer as regras das telas 1–3 */
+.celular-deitado.tela-4 .barra, .celular-deitado.tela-4 .topo, .celular-deitado.tela-4 .extras, .celular-deitado.tela-4 .grupos { display: none; }
+
+/* aviso de conexão */
+.sem-sinal .barra .sub::after { content: " · SEM SINAL DO SERVIDOR"; animation: pisca 1s steps(1) infinite; }
+
+.liga { animation: liga .6s var(--curva) both; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes liga { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes pisca { 50% { opacity: 0; } }
+@keyframes gira { to { transform: rotate(360deg); } }
+@keyframes farol { 0% { box-shadow: 0 0 0 0 rgba(74,246,38,.55); } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
+@keyframes rola { to { transform: translateX(-50%); } }
+@keyframes tick { 0% { color: var(--verde); transform: translateY(-3px); } 100% { transform: none; } }
+@keyframes treme { 0% { transform: translate(0); } 25% { transform: translate(3px, -1px) skewX(-6deg); } 50% { transform: translate(-3px, 1px); } 75% { transform: translate(2px, 0) skewX(4deg); } 100% { transform: none; } }
+@keyframes fatia1 { 0% { clip-path: inset(10% 0 70% 0); } 50% { clip-path: inset(45% 0 30% 0); transform: translate(6px, 0); } 100% { clip-path: inset(80% 0 5% 0); transform: translate(-3px, 0); } }
+@keyframes fatia2 { 0% { clip-path: inset(65% 0 10% 0); } 50% { clip-path: inset(5% 0 80% 0); transform: translate(-6px, 0); } 100% { clip-path: inset(35% 0 45% 0); transform: translate(3px, 0); } }
+@keyframes chacoalha { 0% { transform: translate(0); } 50% { transform: translate(-2px, 1px); } 100% { transform: none; } }
+@keyframes pisca-ruido { 0%, 100% { opacity: 0; } 33% { opacity: 1; transform: translateY(-8%); } 66% { opacity: .6; transform: translateY(12%); } }
+
+@media (max-width: 1180px) { .topo { grid-template-columns: 1fr 1fr; } .cidade { grid-column: 1 / -1; } .grupos { grid-template-columns: 1fr 1fr; } .barra { grid-template-columns: auto 1fr auto auto; } .barra .info, .barra .sub { display: none; } }
+@media (max-width: 640px) { .topo, .grupos { grid-template-columns: 1fr; } .cidade { grid-template-columns: 1fr; grid-template-rows: auto; } .transito { grid-row: auto; } .barra { grid-template-columns: 1fr auto; } .abas { grid-column: 1 / -1; order: 9; } .busca { grid-column: 1 / -1; } .busca input { width: 100%; } .estado h2 { font-size: 54px; } .radar { width: 84px; height: 84px; } }
+@media (max-width: 1180px) { .extras { grid-template-columns: 1fr 1fr; } .chave { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .extras { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="faixa cima"><div class="trilho"><b>LOG</b><div class="rolo" id="logs"></div></div></div>
+<main class="hud">
+  <header class="p barra liga">
+    <h1>HOMELAB</h1><span class="sub">// PROXMOX 10.0.77.18</span>
+    <nav class="abas" role="tablist" aria-label="Telas do painel"><button type="button" role="tab" data-aba="painel" aria-selected="true">PAINEL</button><button type="button" role="tab" data-aba="eco" aria-selected="false">ECONOMIA</button></nav>
+    <span class="info" id="info">—</span>
+    <span class="relogio" id="relogio">--:--<small>:--</small></span>
+    <form class="busca" action="https://www.google.com/search" target="_blank"><span>&gt;</span><input name="q" placeholder="BUSCAR NO GOOGLE_" autocomplete="off" aria-label="Buscar no Google"></form>
+  </header>
+  <section class="topo">
+    <div class="p estado liga" style="--i:1"><div class="rot"><b>ESTADO GERAL</b><span id="qtd">— SERVIÇOS</span></div>
+      <h2 id="manchete" data-t="">—</h2><div class="radar" id="radar"></div><p id="sub">Conectando ao servidor…</p></div>
+    <div class="p medidores liga" style="--i:2" id="medidores"><div class="rot"><b>HOST</b><span>IMAC · PVE</span></div></div>
+    <div class="p cidade liga" style="--i:3"><div class="rot"><b>SÃO PAULO</b><span id="sp-hora">AGORA</span></div>
+      <div class="mini transito"><div class="k"><span>TRÂNSITO</span><span id="tr-fonte">CET</span></div><div class="v" id="tr-total">—</div><div class="blocos" id="tr-reg"></div></div>
+      <div class="mini"><div class="k"><span>METRÔ</span><span id="mt-res">—</span></div><div class="linhas" id="mt-lin"></div><div class="t" id="rodizio">—</div></div>
+      <div class="mini"><div class="k"><span>PRÓXIMO FERIADO</span><span id="fr-data">—</span></div><div class="v" id="fr-faltam">—</div><div class="t" id="feriado">—</div></div>
+    </div>
+  </section>
+  <section class="extras">
+    <div class="p chave liga" style="--i:4"><div class="rot"><b id="ch-titulo">CHAVE</b><span id="ch-fase">LIQUIPEDIA</span></div><div class="ch" id="ch-corpo"></div></div>
+    <div class="p discos liga" style="--i:5"><div class="rot"><b>DISCOS</b><span id="dc-saude">SMART</span></div><div class="dc-lista" id="dc-lista"></div></div>
+    <div class="p internet liga" style="--i:6"><div class="rot"><b>INTERNET</b><span id="st-quando">SPEEDTEST</span></div><div id="st-corpo"></div></div>
+    <div class="p furia liga" style="--i:7"><div class="rot"><b>FURIA · CS2</b><span id="fu-estado">LIQUIPEDIA</span></div><div class="fu-lista" id="fu-corpo"></div></div>
+    <div class="p asf liga" style="--i:8"><div class="rot"><b>ASF</b><span>CT200</span></div><div id="asf-corpo"></div></div>
+  </section>
+  <section class="grupos" id="grupos"></section>
+  <section class="eco" id="eco">
+    <div class="cotas" id="cotas"></div>
+    <div class="eco-graficos">
+      <div class="p"><div class="rot"><b>DÓLAR · R$</b><span class="faixas-eco"></span></div><div class="gr-topo" id="gd-topo"></div><div class="gr" id="g-dolar"></div></div>
+      <div class="p"><div class="rot"><b>IBOVESPA × S&amp;P 500 · VARIAÇÃO</b><span class="faixas-eco"></span></div><div class="gr-topo" id="gb-topo"></div><div class="gr" id="g-bolsas"></div></div>
+    </div>
+    <div class="eco-baixo">
+      <div class="p"><div class="rot"><b>JUROS E INFLAÇÃO</b><span>BANCO CENTRAL</span></div><div class="ind" id="ind"></div></div>
+      <div class="p"><div class="rot"><b>PREGÕES</b><span>HORÁRIO DE BRASÍLIA</span></div><div id="pregoes"></div></div>
+      <div class="p ranking"><div class="rot"><b>VARIAÇÃO HOJE</b><span id="eco-fonte">YAHOO FINANCE</span></div><div id="ranking"></div></div>
+    </div>
+  </section>
+</main>
+<div class="paginas"><span class="tracos" id="tracos" aria-hidden="true"><i></i><i></i><i></i><i></i></span><button type="button" id="giro"></button></div>
+<div class="faixa baixo"><div class="trilho"><b>NOTÍCIAS</b><div class="rolo" id="noticias" style="--tempo:150s"></div></div></div>
+<div class="ruido"></div>
+<div class="flash" id="flash"></div>
+<div class="claudinho" id="claudinho" aria-hidden="true">
+  <span class="balao" id="balao">OI!</span>
+  <span class="hadouken"></span>
+  <span class="carro"></span>
+  <span class="nome" id="nome-claudinho">CLAUDINHO</span>
+  <svg viewBox="-6 -11 26 20" shape-rendering="crispEdges">
+    <!-- céu: atrás do boneco -->
+    <g class="ac sol"><g class="gira-sol" fill="#ffd23f">
+      <rect x="-4" y="-9" width="3" height="3"/><rect x="-3" y="-10.5" width="1" height="1"/><rect x="-3" y="-5.5" width="1" height="1"/>
+      <rect x="-5.5" y="-8" width="1" height="1"/><rect x="-0.5" y="-8" width="1" height="1"/>
+      <rect x="-5" y="-10" width=".8" height=".8"/><rect x="-0.8" y="-10" width=".8" height=".8"/><rect x="-5" y="-5.8" width=".8" height=".8"/><rect x="-0.8" y="-5.8" width=".8" height=".8"/>
+    </g></g>
+    <g class="ac nublado"><g class="nuvem-anda" fill="#8a8780">
+      <rect x="-4" y="-7" width="8" height="2"/><rect x="-3" y="-8" width="4" height="1"/><rect x="0" y="-9" width="3" height="2"/><rect x="5" y="-6" width="4" height="1"/><rect x="6" y="-7" width="2" height="1"/>
+    </g></g>
+    <g class="ac noite">
+      <g fill="#e8e6e1"><rect x="-4" y="-10" width="2" height="1"/><rect x="-5" y="-9" width="2" height="3"/><rect x="-4" y="-6" width="2" height="1"/></g>
+      <rect class="estrela" x="0" y="-9" width=".6" height=".6" fill="#e8e6e1"/><rect class="estrela" x="-1.5" y="-6" width=".5" height=".5" fill="#e8e6e1"/>
+      <text class="zz" x="11" y="-1.5">z</text>
+    </g>
+    <g class="ac chuva tempestade" fill="#6ea2ff">
+      <rect class="gota" x="-4.5" y="-8" width=".3" height="1.2"/><rect class="gota" x="-2" y="-6" width=".3" height="1.2" style="animation-delay:.35s"/>
+      <rect class="gota" x="0.5" y="-9" width=".3" height="1.2" style="animation-delay:.7s"/><rect class="gota" x="18.5" y="-8" width=".3" height="1.2" style="animation-delay:.2s"/>
+      <rect class="gota" x="-3.2" y="-7" width=".3" height="1.2" style="animation-delay:.55s"/><rect class="gota" x="19.6" y="-9" width=".3" height="1.2" style="animation-delay:.85s"/>
+      <rect class="gota alta" x="6" y="-10" width=".3" height="1" style="animation-delay:.1s"/><rect class="gota alta" x="10" y="-10.5" width=".3" height="1" style="animation-delay:.5s"/>
+      <rect class="gota alta" x="14" y="-10" width=".3" height="1" style="animation-delay:.8s"/>
+      <rect x="0" y="7.2" width="13" height=".5" opacity=".35"/>
+    </g>
+    <g class="ac tempestade"><polygon class="raio" fill="#ffd23f" points="-2,-11 -4.5,-6 -2.8,-6 -4,-2 -0.5,-7.5 -2.3,-7.5 -1,-11"/></g>
+    <g class="acao">
+    <!-- guarda-chuva: atrás do braço -->
+    <g class="ac chuva tempestade">
+      <rect x="10.7" y="-7" width=".6" height="11" fill="#e8e6e1"/><rect class="cabo-extra" x="10.7" y="-11.6" width=".6" height="4.7" fill="#e8e6e1"/>
+      <rect x="9.9" y="3.6" width=".5" height=".9" fill="#e8e6e1"/><rect x="9.9" y="4.3" width="1.4" height=".5" fill="#e8e6e1"/>
+      <g class="copa"><g fill="#ff2a2a"><rect x="9" y="-6.5" width="4" height="1"/><rect x="6.5" y="-5.5" width="9" height="1"/><rect x="4.5" y="-4.5" width="13" height="1"/><rect x="3.5" y="-3.5" width="15" height="1"/>
+        <rect x="3.5" y="-2.5" width="1.6" height=".6"/><rect x="10.2" y="-2.5" width="1.6" height=".6"/><rect x="16.9" y="-2.5" width="1.6" height=".6"/></g>
+      <g fill="#ff6b6b"><rect x="10" y="-5.5" width="2" height="1"/><rect x="9.6" y="-4.5" width="2.8" height="2"/></g></g>
+    </g>
+    <g class="corpo">
+      <g class="pele" fill="#d97757">
+        <rect x="2" y="0" width="8" height="5"/>
+        <rect x="0" y="2" width="2" height="2"/>
+        <rect class="braco" x="10" y="1" width="2" height="2"/>
+        <rect class="braco-fixo" x="10" y="2" width="2" height="2"/>
+        <rect x="2" y="5" width="1" height="2"/><rect x="4" y="5" width="1" height="2"/>
+        <rect x="7" y="5" width="1" height="2"/><rect class="pe" x="9" y="5" width="1" height="2"/>
+      </g>
+      <g class="olhos" fill="#1a1a1a"><rect class="olho" x="3" y="1" width="1" height="2"/><rect class="olho" x="8" y="1" width="1" height="2"/></g>
+      <!-- sol: camisa havaiana + óculos escuros -->
+      <g class="ac sol">
+        <rect x="2" y="3.2" width="8" height="1.8" fill="#14a3a8"/><rect x="0.6" y="3" width="1.4" height="1" fill="#14a3a8"/>
+        <rect x="5.3" y="3.2" width="1.4" height=".7" fill="#d97757"/>
+        <rect x="2.6" y="3.6" width=".8" height=".8" fill="#ff6fa8"/><rect x="4.3" y="4.2" width=".6" height=".6" fill="#ffd23f"/>
+        <rect x="7.2" y="3.9" width=".8" height=".8" fill="#ff6fa8"/><rect x="8.7" y="3.4" width=".6" height=".6" fill="#ffd23f"/><rect x="6" y="4.3" width=".6" height=".5" fill="#2fd27a"/>
+        <g fill="#0a0a0a"><rect x="2.4" y=".8" width="2.6" height="2.3"/><rect x="7" y=".8" width="2.6" height="2.3"/><rect x="5" y="1.1" width="2" height=".5"/><rect x="1.9" y="1.1" width=".5" height=".5"/><rect x="9.6" y="1.1" width=".5" height=".5"/></g>
+        <g fill="#e8e6e1" opacity=".55"><rect x="2.8" y="1.1" width=".7" height=".5"/><rect x="7.4" y="1.1" width=".7" height=".5"/></g>
+      </g>
+      <!-- frio: gorro e cachecol -->
+      <g class="ac frio">
+        <rect x="2" y="-1.6" width="8" height="1.6" fill="#ff2a2a"/><rect x="1.8" y="-.3" width="8.4" height=".8" fill="#e8e6e1"/><rect x="5.5" y="-2.6" width="1" height="1" fill="#e8e6e1"/>
+        <rect x="1.6" y="3.2" width="8.8" height="1" fill="#4af626"/><rect x="7.6" y="4.2" width="1.2" height="2.3" fill="#4af626"/>
+        <rect x="3" y="3.2" width=".6" height="1" fill="#0a0a0a" opacity=".3"/><rect x="5" y="3.2" width=".6" height="1" fill="#0a0a0a" opacity=".3"/><rect x="7.6" y="5.2" width="1.2" height=".4" fill="#0a0a0a" opacity=".3"/>
+      </g>
+      <!-- noite: touca de dormir -->
+      <g class="ac noite" fill="#6ea2ff">
+        <rect x="2" y="-1" width="8" height="1"/><rect x="3.5" y="-2" width="6.5" height="1"/><rect x="6" y="-3" width="4" height="1"/><rect x="9.5" y="-2.4" width="1" height="1.4"/>
+        <rect x="1.8" y="-.3" width="8.4" height=".6" fill="#e8e6e1"/><rect x="10.1" y="-1.3" width="1.1" height="1.1" fill="#e8e6e1"/>
+      </g>
+      <!-- café (gracinha) -->
+      <g class="caneca"><rect x="11.6" y="1.8" width="1.8" height="1.8" fill="#e8e6e1"/><rect x="13.4" y="2.2" width=".5" height="1" fill="#e8e6e1"/><rect x="11.8" y="2" width="1.4" height=".4" fill="#5a3a22"/>
+        <rect class="vapor" x="12" y=".6" width=".35" height=".8" fill="#e8e6e1"/><rect class="vapor" x="12.8" y=".2" width=".35" height=".8" fill="#e8e6e1" style="animation-delay:.6s"/></g>
+      <!-- peças das gracinhas -->
+      <g class="olhos-x" fill="#1a1a1a">
+        <rect x="2.9" y="1.3" width=".45" height=".45"/><rect x="3.7" y="1.3" width=".45" height=".45"/><rect x="3.3" y="1.7" width=".45" height=".45"/><rect x="2.9" y="2.1" width=".45" height=".45"/><rect x="3.7" y="2.1" width=".45" height=".45"/>
+        <rect x="7.9" y="1.3" width=".45" height=".45"/><rect x="8.7" y="1.3" width=".45" height=".45"/><rect x="8.3" y="1.7" width=".45" height=".45"/><rect x="7.9" y="2.1" width=".45" height=".45"/><rect x="8.7" y="2.1" width=".45" height=".45"/>
+      </g>
+      <rect class="suor gota alta" x="10.3" y="-.3" width=".5" height=".9" fill="#6ea2ff"/>
+      <g class="raiva" fill="#e8e6e1"><rect class="vapor" x="1.4" y="-1.6" width=".7" height=".7"/><rect class="vapor" x="9.9" y="-1.6" width=".7" height=".7" style="animation-delay:.3s"/>
+        <rect class="vapor" x="1" y="-2.8" width=".5" height=".5" style="animation-delay:.6s"/><rect class="vapor" x="10.5" y="-2.8" width=".5" height=".5" style="animation-delay:.9s"/>
+        <rect x="8.4" y="-.1" width=".8" height=".25" fill="#b3261e"/><rect x="8.7" y="-.4" width=".25" height=".8" fill="#b3261e"/></g>
+      <text class="zz soneca-z" x="11" y="-1">z</text>
+      <rect class="pacote" x="12.4" y="-.6" width="1" height="1" fill="#4af626"/>
+      <g class="espirro" fill="#e8e6e1"><rect x="-1" y="2.4" width=".4" height=".4"/><rect x="-2" y="1.8" width=".35" height=".35"/><rect x="-1.8" y="3" width=".35" height=".35"/><rect x="-2.8" y="2.5" width=".3" height=".3"/></g>
+      <text class="nota assovio" x="12" y="3">♪</text>
+      <g class="pum" fill="#9bd36a" opacity=".85"><rect x="-2" y="5" width="2" height="1.4"/><rect x="-3" y="4.2" width="1.6" height="1.2"/><rect x="-1.4" y="3.6" width="1.2" height="1"/></g>
+      <!-- skins -->
+      <g class="sk sk-hacker">
+        <g fill="#1e1e1e"><rect x="1.6" y="-1.2" width="8.8" height="1.4"/><rect x="1.6" y="-.2" width=".6" height="3.6"/><rect x="9.8" y="-.2" width=".6" height="3.6"/></g>
+        <rect x="2.4" y="1.2" width="7.2" height="1.2" fill="#4af626" opacity=".85"/><rect class="scan" x="2.4" y="1.2" width=".8" height="1.2" fill="#e8ffe0"/>
+      </g>
+      <g class="sk sk-astronauta">
+        <rect x="1" y="-1.8" width="10" height="5.6" fill="#9fd8ff" fill-opacity=".18" stroke="#e8e6e1" stroke-width=".4"/>
+        <rect x="5.8" y="-3.4" width=".4" height="1.6" fill="#e8e6e1"/><rect class="sirene" x="5.5" y="-4.1" width="1" height=".8" fill="#ff2a2a"/>
+        <rect x="1.6" y="-1.2" width="1.4" height=".5" fill="#e8e6e1" opacity=".5"/>
+      </g>
+      <g class="sk sk-chef">
+        <g fill="#f4f2ec"><rect x="2.5" y="-1" width="7" height="1"/><rect x="2" y="-3.6" width="8" height="2.6"/><rect x="3" y="-4.4" width="2" height=".8"/><rect x="5.5" y="-4.6" width="2" height="1"/><rect x="7.8" y="-4.2" width="1.6" height=".6"/></g>
+        <rect x="2.5" y="-1.1" width="7" height=".3" fill="#bdb9b0"/>
+        <g fill="#1a1a1a"><rect x="4.6" y="3.4" width="2.8" height=".6"/><rect x="4" y="3.8" width=".8" height=".5"/><rect x="7.2" y="3.8" width=".8" height=".5"/></g>
+      </g>
+      <g class="sk sk-pirata">
+        <g fill="#151515"><rect x="1" y="-1.2" width="10" height="1.2"/><rect x="2.5" y="-2.8" width="7" height="1.6"/><rect x="4" y="-3.4" width="4" height=".6"/>
+          <rect x="7.6" y=".8" width="1.8" height="2.4"/><rect x="2" y=".9" width="5.6" height=".35"/><rect x="9.4" y=".9" width=".6" height=".35"/></g>
+        <rect x="5.6" y="-2.5" width=".8" height=".8" fill="#e8e6e1"/><rect x="10.6" y="2.6" width=".5" height=".8" fill="#ffd23f"/>
+      </g>
+      <g class="sk sk-cowboy">
+        <g fill="#8b5a2b"><rect x="-.5" y="-.6" width="13" height=".8"/><rect x="2.5" y="-2.6" width="7" height="2"/><rect x="-.8" y="-1.2" width=".8" height=".8"/><rect x="12" y="-1.2" width=".8" height=".8"/></g>
+        <rect x="5" y="-2.8" width="2" height=".5" fill="#0a0a0a"/><rect x="2.5" y="-1.2" width="7" height=".5" fill="#3b2412"/>
+        <rect x="2" y="3.6" width="8" height=".9" fill="#ff2a2a"/><rect x="5" y="4.5" width="2" height=".8" fill="#ff2a2a"/><rect x="3" y="3.8" width=".4" height=".4" fill="#e8e6e1"/><rect x="8" y="3.8" width=".4" height=".4" fill="#e8e6e1"/>
+      </g>
+      <g class="sk sk-mago">
+        <g fill="#6b3fd1"><rect x="1" y="-.8" width="10" height=".8"/><rect x="2.5" y="-2" width="7" height="1.2"/><rect x="3.5" y="-3.2" width="5" height="1.2"/><rect x="4.5" y="-4.4" width="3" height="1.2"/><rect x="5.2" y="-5.6" width="1.6" height="1.2"/><rect x="6.4" y="-6.4" width="1.2" height=".8"/></g>
+        <g fill="#ffd23f"><rect x="3.5" y="-1.8" width=".6" height=".6"/><rect x="6" y="-3.6" width=".5" height=".5"/><rect x="7.6" y="-1.6" width=".5" height=".5"/></g>
+        <g fill="#e8e6e1"><rect x="3" y="3.6" width="6" height="1.4"/><rect x="4" y="5" width="4" height=".8"/><rect x="5.2" y="5.8" width="1.6" height=".6"/></g>
+      </g>
+      <g class="sk sk-dj">
+        <g fill="#333"><rect x="1.4" y="-1.2" width="9.2" height=".6"/><rect x="1" y="-1.2" width=".6" height="2"/><rect x="10.4" y="-1.2" width=".6" height="2"/></g>
+        <g fill="#ff2a2a"><rect x=".4" y=".6" width="1.4" height="2.4"/><rect x="10.2" y=".6" width="1.4" height="2.4"/></g>
+        <rect x="2.6" y="3.8" width="2" height=".4" fill="#1a1a1a"/><rect x="7.4" y="3.8" width="2" height=".4" fill="#1a1a1a"/>
+      </g>
+      <g class="sk sk-rei">
+        <g fill="#ffd23f"><rect x="2.5" y="-1.2" width="7" height="1.2"/><rect x="2.5" y="-2.4" width="1" height="1.2"/><rect x="5.5" y="-2.7" width="1" height="1.5"/><rect x="8.5" y="-2.4" width="1" height="1.2"/></g>
+        <rect x="5.7" y="-.9" width=".6" height=".6" fill="#ff2a2a"/><rect x="3.4" y="-.9" width=".5" height=".5" fill="#4af626"/><rect x="8.1" y="-.9" width=".5" height=".5" fill="#6ea2ff"/>
+        <g fill="#b3261e"><rect x="1.6" y="3.4" width="8.8" height="1"/><rect x="1.6" y="4.4" width=".5" height="1.4"/><rect x="9.9" y="4.4" width=".5" height="1.4"/></g>
+        <rect x="1.6" y="3.2" width="8.8" height=".4" fill="#f4f2ec"/>
+      </g>
+      <g class="sk sk-ninja">
+        <rect x="1.8" y=".1" width="8.4" height=".7" fill="#ff2a2a"/>
+        <g class="fita" fill="#ff2a2a"><rect x="-.8" y=".2" width="2.6" height=".5"/><rect x="-2" y=".7" width="1.4" height=".5"/></g>
+        <rect x="2" y="2.9" width="8" height="1.6" fill="#1a1a1a"/>
+      </g>
+      <g class="sk sk-mib">
+        <g fill="#24262c"><rect x="2" y="3" width="8" height="2"/><rect x="0" y="2.4" width="2" height="1.6"/></g>
+        <g fill="#f4f2ec"><rect x="4.4" y="3" width="3.2" height=".8"/><rect x="4.9" y="3.8" width="2.2" height=".7"/><rect x="5.4" y="4.5" width="1.2" height=".5"/></g>
+        <g fill="#0a0a0a"><rect x="5.6" y="3" width=".8" height=".5"/><rect x="5.75" y="3.5" width=".5" height="1.5"/></g>
+        <g fill="#3d4049"><rect x="4" y="3" width=".4" height="2"/><rect x="7.6" y="3" width=".4" height="2"/></g>
+        <g fill="#050505"><rect x="2.3" y=".8" width="2.8" height="2.3"/><rect x="6.9" y=".8" width="2.8" height="2.3"/><rect x="5.1" y="1.1" width="1.8" height=".5"/><rect x="1.8" y="1" width=".5" height=".5"/><rect x="9.7" y="1" width=".5" height=".5"/></g>
+        <g fill="#e8e6e1" opacity=".5"><rect x="2.7" y="1.1" width=".6" height=".5"/><rect x="7.3" y="1.1" width=".6" height=".5"/></g>
+      </g>
+      <g class="sk sk-mj">
+        <!-- chapéu fedora preto com faixa branca -->
+        <g fill="#24262c"><rect x=".6" y="-.7" width="10.8" height=".7"/><rect x="2.6" y="-2.8" width="6.8" height="2.1"/><rect x="3.4" y="-3.2" width="5.2" height=".4"/></g>
+        <rect x="2.6" y="-1.3" width="6.8" height=".55" fill="#f4f2ec"/>
+        <!-- luva branca de brilhantes (mão parada) -->
+        <rect x="-.2" y="1.8" width="2.2" height="2.4" fill="#f4f2ec"/><rect x="1.6" y="1.8" width=".5" height="2.4" fill="#bdb9b0"/>
+        <g fill="#9fd8ff"><rect class="brilho" x=".1" y="2.1" width=".45" height=".45"/><rect class="brilho" x="1" y="2.9" width=".45" height=".45" style="animation-delay:.35s"/>
+          <rect class="brilho" x=".3" y="3.5" width=".4" height=".4" style="animation-delay:.7s"/></g>
+        <g fill="#fff"><rect class="brilho" x=".9" y="2.1" width=".35" height=".35" style="animation-delay:.55s"/><rect class="brilho" x=".1" y="2.9" width=".35" height=".35" style="animation-delay:.9s"/></g>
+        <!-- calça curta, meia branca e mocassim -->
+        <g fill="#24262c"><rect x="2" y="5" width="1" height=".7"/><rect x="4" y="5" width="1" height=".7"/><rect x="7" y="5" width="1" height=".7"/><rect x="9" y="5" width="1" height=".7"/>
+          <rect x="1.7" y="6.4" width="1.5" height=".6"/><rect x="3.7" y="6.4" width="1.5" height=".6"/><rect x="6.8" y="6.4" width="1.5" height=".6"/><rect x="8.8" y="6.4" width="1.5" height=".6"/></g>
+        <g fill="#f4f2ec"><rect x="2" y="5.7" width="1" height=".7"/><rect x="4" y="5.7" width="1" height=".7"/><rect x="7" y="5.7" width="1" height=".7"/><rect x="9" y="5.7" width="1" height=".7"/></g>
+      </g>
+      <g class="sk sk-ryu">
+        <!-- cabelo preto e faixa vermelha com as pontas compridas -->
+        <g fill="#24262c"><rect x="2" y="-1.1" width="8" height="1.2"/><rect x="2.6" y="-1.7" width="1.3" height=".6"/><rect x="4.9" y="-2" width="1.5" height=".9"/><rect x="7.6" y="-1.7" width="1.3" height=".6"/></g>
+        <rect x="1.8" y="-.1" width="8.4" height=".7" fill="#e0262a"/>
+        <g class="fita" fill="#e0262a"><rect x="10.2" y="0" width="2.4" height=".45"/><rect x="11.9" y=".45" width="2.2" height=".45"/></g>
+        <!-- quimono branco, faixa preta, luva vermelha sem dedos e calça; pés descalços -->
+        <g fill="#f4f2ec"><rect x="2" y="3" width="8" height="2"/><rect x="1.2" y="2" width=".8" height="2"/>
+          <rect x="2" y="5" width="1" height="1.3"/><rect x="4" y="5" width="1" height="1.3"/><rect x="7" y="5" width="1" height="1.3"/><rect x="9" y="5" width="1" height="1.3"/></g>
+        <polygon points="4.9,3 7.1,3 6,4.1" fill="#d97757"/>
+        <g fill="#1a1a1a"><rect x="2" y="4.3" width="8" height=".5"/><rect x="6.5" y="4.8" width=".4" height=".9"/><rect x="7.1" y="4.8" width=".4" height=".7"/></g>
+        <rect x="0" y="2.3" width=".9" height="1.7" fill="#b3261e"/>
+      </g>
+      <g class="sk sk-juice">
+        <!-- dreads: coroa escura, cordas trançadas caindo até os ombros e franja na testa; pontas tingidas de mel -->
+        <g fill="#1b130e"><rect x="2.4" y="-2.3" width="7.2" height=".6"/><rect x="1.6" y="-1.8" width="8.8" height="1.9"/><rect x=".9" y="-1.1" width="10.2" height="1"/></g>
+        <g fill="#3d2b1f"><rect x="2.6" y="-2" width=".25" height="1.9"/><rect x="3.7" y="-2.2" width=".25" height="2.1"/><rect x="4.9" y="-2.2" width=".25" height="2.2"/><rect x="6.1" y="-2.2" width=".25" height="2.2"/>
+          <rect x="7.3" y="-2.2" width=".25" height="2.1"/><rect x="8.5" y="-2" width=".25" height="1.9"/><rect x="9.6" y="-1.6" width=".25" height="1.5"/><rect x="1.5" y="-1.4" width=".25" height="1.2"/></g>
+        <rect x="0.6" y="-0.9" width="0.7" height="4.8" fill="#1b130e"/><rect x="0.6" y="-0.55" width="0.7" height=".22" fill="#3d2b1f"/><rect x="0.6" y="0.05" width="0.7" height=".22" fill="#3d2b1f"/><rect x="0.6" y="0.65" width="0.7" height=".22" fill="#3d2b1f"/><rect x="0.6" y="1.25" width="0.7" height=".22" fill="#3d2b1f"/><rect x="0.6" y="1.85" width="0.7" height=".22" fill="#3d2b1f"/><rect x="0.6" y="2.45" width="0.7" height=".22" fill="#3d2b1f"/><rect x="0.6" y="3.05" width="0.7" height=".22" fill="#3d2b1f"/><rect x="0.6" y="3.35" width="0.7" height=".55" fill="#d9993f"/><rect x="0.6" y="3.35" width="0.35" height=".25" fill="#f0c070"/><rect x="1.35" y="-0.5" width="0.7" height="3.8" fill="#1b130e"/><rect x="1.35" y="-0.15" width="0.7" height=".22" fill="#3d2b1f"/><rect x="1.35" y="0.45" width="0.7" height=".22" fill="#3d2b1f"/><rect x="1.35" y="1.05" width="0.7" height=".22" fill="#3d2b1f"/><rect x="1.35" y="1.65" width="0.7" height=".22" fill="#3d2b1f"/><rect x="1.35" y="2.25" width="0.7" height=".22" fill="#3d2b1f"/><rect x="1.35" y="2.75" width="0.7" height=".55" fill="#d9993f"/><rect x="1.35" y="2.75" width="0.35" height=".25" fill="#f0c070"/><rect x="2.05" y="0" width="0.7" height="2.2" fill="#1b130e"/><rect x="2.05" y="0.35" width="0.7" height=".22" fill="#3d2b1f"/><rect x="2.05" y="0.95" width="0.7" height=".22" fill="#3d2b1f"/><rect x="2.05" y="1.65" width="0.7" height=".55" fill="#d9993f"/><rect x="2.05" y="1.65" width="0.35" height=".25" fill="#f0c070"/><rect x="9.25" y="0" width="0.7" height="2.2" fill="#1b130e"/><rect x="9.25" y="0.35" width="0.7" height=".22" fill="#3d2b1f"/><rect x="9.25" y="0.95" width="0.7" height=".22" fill="#3d2b1f"/><rect x="9.25" y="1.65" width="0.7" height=".55" fill="#d9993f"/><rect x="9.25" y="1.65" width="0.35" height=".25" fill="#f0c070"/><rect x="9.95" y="-0.5" width="0.7" height="3.8" fill="#1b130e"/><rect x="9.95" y="-0.15" width="0.7" height=".22" fill="#3d2b1f"/><rect x="9.95" y="0.45" width="0.7" height=".22" fill="#3d2b1f"/><rect x="9.95" y="1.05" width="0.7" height=".22" fill="#3d2b1f"/><rect x="9.95" y="1.65" width="0.7" height=".22" fill="#3d2b1f"/><rect x="9.95" y="2.25" width="0.7" height=".22" fill="#3d2b1f"/><rect x="9.95" y="2.75" width="0.7" height=".55" fill="#d9993f"/><rect x="9.95" y="2.75" width="0.35" height=".25" fill="#f0c070"/><rect x="10.7" y="-0.9" width="0.7" height="4.8" fill="#1b130e"/><rect x="10.7" y="-0.55" width="0.7" height=".22" fill="#3d2b1f"/><rect x="10.7" y="0.05" width="0.7" height=".22" fill="#3d2b1f"/><rect x="10.7" y="0.65" width="0.7" height=".22" fill="#3d2b1f"/><rect x="10.7" y="1.25" width="0.7" height=".22" fill="#3d2b1f"/><rect x="10.7" y="1.85" width="0.7" height=".22" fill="#3d2b1f"/><rect x="10.7" y="2.45" width="0.7" height=".22" fill="#3d2b1f"/><rect x="10.7" y="3.05" width="0.7" height=".22" fill="#3d2b1f"/><rect x="10.7" y="3.35" width="0.7" height=".55" fill="#d9993f"/><rect x="10.7" y="3.35" width="0.35" height=".25" fill="#f0c070"/><rect x="3.0" y="0" width="0.65" height="0.95" fill="#1b130e"/><rect x="3.0" y="0.4" width="0.65" height=".55" fill="#d9993f"/><rect x="3.0" y="0.4" width="0.33" height=".25" fill="#f0c070"/><rect x="4.5" y="0" width="0.65" height="1.35" fill="#1b130e"/><rect x="4.5" y="0.35" width="0.65" height=".22" fill="#3d2b1f"/><rect x="4.5" y="0.8" width="0.65" height=".55" fill="#d9993f"/><rect x="4.5" y="0.8" width="0.33" height=".25" fill="#f0c070"/><rect x="5.65" y="0" width="0.65" height="1.75" fill="#1b130e"/><rect x="5.65" y="0.35" width="0.65" height=".22" fill="#3d2b1f"/><rect x="5.65" y="0.95" width="0.65" height=".22" fill="#3d2b1f"/><rect x="5.65" y="1.2" width="0.65" height=".55" fill="#d9993f"/><rect x="5.65" y="1.2" width="0.33" height=".25" fill="#f0c070"/><rect x="6.9" y="0" width="0.65" height="1.3" fill="#1b130e"/><rect x="6.9" y="0.35" width="0.65" height=".22" fill="#3d2b1f"/><rect x="6.9" y="0.75" width="0.65" height=".55" fill="#d9993f"/><rect x="6.9" y="0.75" width="0.33" height=".25" fill="#f0c070"/><rect x="8.35" y="0" width="0.65" height="0.95" fill="#1b130e"/><rect x="8.35" y="0.4" width="0.65" height=".55" fill="#d9993f"/><rect x="8.35" y="0.4" width="0.33" height=".25" fill="#f0c070"/>
+        <!-- camiseta preta larga com estampa riscada -->
+        <g fill="#141416"><rect x="2" y="3.3" width="8" height="1.7"/><rect x="-.1" y="3" width="2.1" height="1.1"/></g>
+        <g fill="#e8e6e1" opacity=".75"><rect x="2.6" y="4.5" width=".9" height=".18"/><rect x="8.4" y="4.4" width=".9" height=".18"/><rect x="8.8" y="4.2" width=".18" height=".6"/></g>
+        <!-- correntes cravejadas: gargantilha e a corrente do pingente 999 -->
+        <g fill="#e6edf5"><rect x="3.2" y="3.3" width="5.6" height=".32"/><rect x="3.6" y="3.62" width=".32" height=".55"/><rect x="8.08" y="3.62" width=".32" height=".55"/><rect x="3.9" y="4.05" width="4.2" height=".3"/></g>
+        <g fill="#fff"><rect class="brilho" x="3.5" y="3.3" width=".32" height=".32"/><rect class="brilho" x="6.2" y="3.3" width=".32" height=".32" style="animation-delay:.4s"/>
+          <rect class="brilho" x="8.1" y="3.8" width=".3" height=".3" style="animation-delay:.8s"/><rect class="brilho" x="4.4" y="4.05" width=".3" height=".3" style="animation-delay:.2s"/></g>
+        <g class="pingente"><rect x="4.85" y="4.2" width="2.3" height=".8" fill="#e6edf5"/><rect x="4.85" y="4.2" width="2.3" height=".15" fill="#fff"/>
+          <g fill="#7c4dff"><rect class="brilho" x="5" y="4.4" width=".5" height=".45"/><rect class="brilho" x="5.75" y="4.4" width=".5" height=".45" style="animation-delay:.3s"/><rect class="brilho" x="6.5" y="4.4" width=".5" height=".45" style="animation-delay:.6s"/></g></g>
+        <!-- jeans claro rasgado e tênis branco -->
+        <g fill="#7f9fcf"><rect x="2" y="5" width="1" height="1.45"/><rect x="4" y="5" width="1" height="1.45"/><rect x="7" y="5" width="1" height="1.45"/><rect x="9" y="5" width="1" height="1.45"/></g>
+        <g fill="#f4f2ec"><rect x="2.2" y="5.5" width=".6" height=".2"/><rect x="7.2" y="5.8" width=".6" height=".2"/><rect x="9.2" y="5.4" width=".5" height=".2"/>
+          <rect x="1.8" y="6.45" width="1.4" height=".55"/><rect x="3.8" y="6.45" width="1.4" height=".55"/><rect x="6.8" y="6.45" width="1.4" height=".55"/><rect x="8.8" y="6.45" width="1.4" height=".55"/></g>
+        <g fill="#e0262a"><rect x="1.8" y="6.8" width="1.4" height=".2"/><rect x="3.8" y="6.8" width="1.4" height=".2"/><rect x="6.8" y="6.8" width="1.4" height=".2"/><rect x="8.8" y="6.8" width="1.4" height=".2"/></g>
+      </g>
+      <g class="sk sk-senna">
+        <!-- capacete do Senna (Sid Mosca): base amarela, faixa verde contornando o alto da viseira ("sai dos olhos"),
+             faixa azul mais grossa embaixo dela, viseira transparente com os olhos à mostra e queixeira amarela -->
+        <g fill="#ffd200"><rect x="3.6" y="-2.7" width="4.8" height=".45"/><rect x="2.6" y="-2.3" width="6.8" height=".5"/><rect x="1.9" y="-1.85" width="8.2" height=".55"/>
+          <rect x="1.4" y="-1.35" width="9.2" height="5.2"/><rect x="1.7" y="3.85" width="8.6" height=".45"/><rect x="2.3" y="4.3" width="7.4" height=".35"/></g>
+        <!-- sombra à direita e brilho à esquerda (volume) -->
+        <g fill="#d6ac00"><rect x="9.9" y="-1.35" width=".7" height="5.2"/><rect x="9.4" y="-1.85" width=".7" height=".55"/><rect x="1.7" y="3.85" width="8.6" height=".2"/><rect x="2.3" y="4.45" width="7.4" height=".2"/></g>
+        <g fill="#fff3a6"><rect x="3.2" y="-2.25" width="2.2" height=".4"/><rect x="2.3" y="-1.75" width=".9" height=".9"/><rect x="1.6" y="-.9" width=".45" height="1.1"/></g>
+        <!-- faixa verde: contorna o alto da viseira e sobe para trás nas laterais -->
+        <g fill="#009b3a"><rect x="2.1" y=".05" width="7.8" height=".55"/><rect x="1.4" y="-.35" width=".9" height=".6"/><rect x="9.7" y="-.35" width=".9" height=".6"/><rect x="1.4" y="-.65" width=".45" height=".4"/><rect x="10.15" y="-.65" width=".45" height=".4"/></g>
+        <!-- abertura da viseira: rosto e olhos do Claudinho atrás do acrílico transparente -->
+        <rect x="2.6" y=".6" width="6.8" height="1.75" fill="#d97757"/>
+        <rect x="2.6" y=".6" width="6.8" height=".25" fill="#3a2a22" opacity=".55"/>
+        <g fill="#1a1a1a"><rect class="olho" x="3.4" y=".95" width=".95" height="1.3"/><rect class="olho" x="7.65" y=".95" width=".95" height="1.3"/></g>
+        <g fill="#ffffff" opacity=".35"><rect x="5.4" y=".85" width=".35" height="1.3"/><rect x="5.9" y=".85" width=".2" height="1.3"/></g>
+        <rect x="2.45" y=".55" width=".2" height="1.85" fill="#9a8400"/><rect x="9.35" y=".55" width=".2" height="1.85" fill="#9a8400"/>
+        <!-- faixa azul, mais grossa, embaixo da viseira -->
+        <g fill="#1d4fb8"><rect x="1.4" y="2.35" width="9.2" height=".85"/><rect x="1.4" y="3.2" width=".9" height=".3"/><rect x="9.7" y="3.2" width=".9" height=".3"/></g>
+        <rect x="1.4" y="2.35" width="9.2" height=".2" fill="#4d7be0"/>
+        <!-- respiro da queixeira -->
+        <g fill="#8c7300"><rect x="4.6" y="3.5" width=".5" height=".3"/><rect x="5.75" y="3.5" width=".5" height=".3"/><rect x="6.9" y="3.5" width=".5" height=".3"/></g>
+        <!-- macacão vermelho e branco: gola, braço e pernas -->
+        <g fill="#f4f2ec"><rect x="2.4" y="4.65" width="7.2" height=".35"/><rect x="0" y="2.7" width="1.4" height=".7"/></g>
+        <g fill="#d71920"><rect x="0" y="3.4" width="1.4" height=".6"/><rect x="2" y="5" width="1" height="1.5"/><rect x="4" y="5" width="1" height="1.5"/><rect x="7" y="5" width="1" height="1.5"/><rect x="9" y="5" width="1" height="1.5"/></g>
+        <g fill="#f4f2ec"><rect x="2" y="5.6" width="1" height=".35"/><rect x="4" y="5.6" width="1" height=".35"/><rect x="7" y="5.6" width="1" height=".35"/><rect x="9" y="5.6" width="1" height=".35"/></g>
+        <g fill="#1d1d22"><rect x="1.8" y="6.5" width="1.4" height=".5"/><rect x="3.8" y="6.5" width="1.4" height=".5"/><rect x="6.8" y="6.5" width="1.4" height=".5"/><rect x="8.8" y="6.5" width="1.4" height=".5"/></g>
+      </g>
+      <g class="sk sk-prateado">
+        <!-- Freddie Mercury Prateado: pele prata (CSS em .pele), cabelo curto e bigode pretos, sunga branca e brilho da tinta -->
+        <g fill="#24262c"><rect x="2" y="-.7" width="8" height=".9"/><rect x="2.6" y="-1.1" width="6.4" height=".45"/><rect x="2" y=".2" width=".5" height=".6"/><rect x="9.5" y=".2" width=".5" height=".6"/>
+          <rect x="4.1" y="3.05" width="3.8" height=".55"/><rect x="3.8" y="3.4" width=".55" height=".6"/><rect x="7.65" y="3.4" width=".55" height=".6"/></g>
+        <g fill="#f4f2ec"><rect x="2" y="4.35" width="8" height=".65"/><rect x="2" y="5" width="1" height=".35"/><rect x="4" y="5" width="1" height=".35"/><rect x="7" y="5" width="1" height=".35"/><rect x="9" y="5" width="1" height=".35"/></g>
+        <g fill="#eef1f5"><rect x="2.3" y=".4" width=".5" height="1.6"/><rect x="0.2" y="2.2" width=".5" height=".5"/><rect x="2.15" y="5.3" width=".3" height="1.2"/><rect x="7.15" y="5.3" width=".3" height="1.2"/></g>
+        <g fill="#8d939c"><rect x="9.5" y="1" width=".5" height="3.3"/></g>
+        <g fill="#fff"><rect class="brilho" x="5.4" y=".6" width=".4" height=".4"/><rect class="brilho" x="8.6" y="3.9" width=".35" height=".35" style="animation-delay:.5s"/><rect class="brilho" x="4.2" y="5.8" width=".3" height=".3" style="animation-delay:.9s"/></g>
+      </g>
+      <!-- meio pedestal de microfone (Ê-Ô do Prateado) e a mosca varejeira -->
+      <g class="pedestal"><rect x="11.45" y="-2.6" width=".45" height="5.6" fill="#c3c8cf" transform="rotate(14 11.7 3)"/><rect x="11.2" y="-3.6" width=".95" height="1.1" fill="#3d4049" transform="rotate(14 11.7 3)"/></g>
+      <g class="mosca"><rect x="12.2" y="-2" width=".6" height=".5" fill="#1d6b3a"/><rect x="12.1" y="-2.5" width=".4" height=".4" fill="#cfe6ff" opacity=".8"/><rect x="12.6" y="-2.5" width=".4" height=".4" fill="#cfe6ff" opacity=".8"/></g>
+      <!-- bandeira do Brasil (volta da vitória do Senna) -->
+      <g class="bandeira"><rect x="11.55" y="-4.6" width=".35" height="7.2" fill="#e8e6e1"/>
+        <g class="pano"><rect x="11.9" y="-4.6" width="4.4" height="2.9" fill="#1a9a3a"/><polygon points="14.1,-4.2 15.9,-3.15 14.1,-2.1 12.3,-3.15" fill="#ffd23f"/><rect x="13.6" y="-3.65" width="1" height="1" fill="#2a5bd7"/></g></g>
+      <!-- peças das gracinhas do Ryu (hadouken, shoryuken) e do 999 (freestyle, corrente) -->
+      <g class="maos"><rect x="-1.6" y="2.3" width="1.8" height="1.5" fill="#d97757"/><rect x="-1.6" y="2.3" width=".9" height="1.5" fill="#b3261e"/>
+        <rect class="carga" x="-2.8" y="2.5" width="1.1" height="1.1" fill="#9fe6ff"/></g>
+      <g class="punho"><rect x="10" y="-1.4" width="1.6" height="3.4" fill="#d97757"/><rect x="9.9" y="-2.2" width="1.8" height="1.2" fill="#b3261e"/></g>
+      <g class="microfone"><rect x="11.7" y="1.6" width=".5" height="1.8" fill="#3d4049"/><rect x="11.45" y=".7" width="1" height="1" fill="#b9bdc4"/></g>
+      <text class="noves nove" x="10.5" y="-1.5">999</text>
+      <!-- neuralizador (gracinha "flash" do MIB) -->
+      <g class="neuralizador"><rect x="11.4" y="-1.4" width=".9" height="3.6" fill="#b9bdc4"/><rect x="11.4" y="-1.8" width=".9" height=".5" fill="#e8e6e1"/>
+        <rect class="sirene" x="11.6" y="-.7" width=".5" height=".5" fill="#ff2a2a"/><rect x="11.4" y="1.2" width=".9" height=".3" fill="#6b6f76"/></g>
+      <g class="sk sk-alerta">
+        <g fill="#ff2a2a"><rect x=".8" y="-.4" width="10.4" height=".7"/><rect x="2.4" y="-2" width="7.2" height="1.6"/><rect x="3.4" y="-2.6" width="5.2" height=".6"/></g>
+        <rect x="5.4" y="-1.7" width="1.2" height="1" fill="#ffd23f"/><rect class="sirene" x="5.5" y="-3.4" width="1" height=".8" fill="#ff2a2a"/>
+        <rect class="gota alta" x="1" y=".6" width=".5" height=".9" fill="#6ea2ff"/>
+      </g>
+      <g class="sk sk-backup">
+        <g fill="#ffd23f"><rect x="1" y="-.4" width="10" height=".6"/><rect x="2.4" y="-1.8" width="7.2" height="1.4"/><rect x="3.6" y="-2.4" width="4.8" height=".6"/></g>
+        <rect x="5.6" y="-2.4" width=".8" height="2" fill="#c9a21f"/>
+        <g fill="#ffd23f"><rect x="2" y="3.4" width="8" height=".5"/><rect x="2" y="3.9" width=".5" height="1.1"/><rect x="9.5" y="3.9" width=".5" height="1.1"/></g>
+      </g>
+      <g class="sk sk-halloween">
+        <g fill="#2a1840"><rect x=".5" y="-.8" width="11" height=".8"/><rect x="2.5" y="-2.2" width="7" height="1.4"/><rect x="3.8" y="-3.6" width="4.6" height="1.4"/><rect x="5" y="-4.8" width="2.4" height="1.2"/><rect x="6.6" y="-5.6" width="1.6" height=".8"/><rect x="7.8" y="-6" width="1" height=".6"/></g>
+        <rect x="2.5" y="-1.4" width="7" height=".5" fill="#ff8c1a"/>
+      </g>
+      <g class="sk sk-natal">
+        <g fill="#e0262a"><rect x="2.4" y="-1.8" width="7.2" height="1.4"/><rect x="4" y="-2.8" width="5" height="1"/><rect x="7" y="-3.4" width="3.2" height=".8"/><rect x="9.8" y="-3" width=".8" height="1.6"/></g>
+        <g fill="#f4f2ec"><rect x="1.8" y="-.6" width="8.4" height=".9"/><rect x="10" y="-1.6" width="1.3" height="1.3"/></g>
+      </g>
+      <g class="sk sk-anonovo">
+        <g fill="#6ea2ff"><rect x="4" y="-1" width="4" height="1"/><rect x="4.5" y="-2" width="3" height="1"/><rect x="5" y="-3" width="2" height="1"/><rect x="5.5" y="-3.8" width="1" height=".8"/></g>
+        <g fill="#ffd23f"><rect x="4.5" y="-1.6" width="3" height=".4"/><rect x="5" y="-2.7" width="2" height=".4"/><rect x="5.3" y="-4.6" width="1.4" height=".8"/></g>
+      </g>
+      <g class="sk sk-junina">
+        <g fill="#e0b84c"><rect x="-.4" y="-.6" width="12.8" height=".8"/><rect x="2.5" y="-2.4" width="7" height="1.8"/><rect x="3.5" y="-2.9" width="5" height=".5"/></g>
+        <rect x="2.5" y="-1" width="7" height=".4" fill="#b3261e"/><rect x="7.6" y="-2.2" width="1.2" height=".9" fill="#8b5a2b"/>
+        <g fill="#1a1a1a"><rect x="2.6" y="3.2" width=".5" height=".5"/><rect x="8.8" y="3.4" width=".5" height=".5"/></g>
+      </g>
+      <!-- careta: por cima das skins -->
+      <g class="careta"><rect x="5" y="3.2" width="2" height=".4" fill="#1a1a1a"/><rect x="5.4" y="3.6" width="1.2" height="1.2" fill="#ff6fa8"/><rect x="5.9" y="3.6" width=".2" height=".9" fill="#d9558a"/></g>
+    </g>
+    </g>
+    <!-- skins: o que fica em volta (não pula com o corpo) -->
+    <g class="sk sk-hacker"><text class="bit" x="-3" y="-6">1</text><text class="bit" x="-1" y="-8.5" style="animation-delay:.8s">0</text><text class="bit" x="15" y="-7" style="animation-delay:1.5s">1</text><text class="bit" x="17" y="-3" style="animation-delay:.4s">0</text></g>
+    <g class="sk sk-astronauta"><rect x="-4.5" y="-8.5" width="3" height="3" fill="#b48cff"/><rect x="-4" y="-8.5" width="1" height="1" fill="#d6c2ff"/><rect x="-5.6" y="-7.2" width="5.2" height=".5" fill="#e8e6e1"/>
+      <rect class="estrela" x="15" y="-8" width=".6" height=".6" fill="#e8e6e1"/><rect class="estrela" x="1" y="-10" width=".5" height=".5" fill="#e8e6e1"/></g>
+    <g class="sk sk-mj"><text class="nota" x="-3.5" y="-2">♪</text><text class="nota" x="14.5" y="-5" style="animation-delay:1.1s">♫</text>
+      <rect class="brilho" x="-2.4" y="1" width=".4" height=".4" fill="#fff" style="animation-delay:.2s"/><rect class="brilho" x="-1.6" y="5" width=".35" height=".35" fill="#9fd8ff" style="animation-delay:.8s"/></g>
+    <g class="sk sk-juice"><text class="noves" x="14.5" y="-2" style="animation-delay:.9s">999</text><text class="noves" x="-4" y="-4" style="animation-delay:2s">999</text></g>
+    <g class="rastro" fill="#e8e6e1"><rect x="13" y="0" width="2.4" height=".25"/><rect x="13.6" y="2.2" width="3" height=".25" style="animation-delay:.1s"/><rect x="13.2" y="4.4" width="2.2" height=".25" style="animation-delay:.2s"/></g>
+    <g class="rimas"><text class="nota" x="14" y="-1">♪</text><text class="noves" x="15.5" y="-4" style="animation-delay:.5s">999</text><text class="nota" x="-3" y="-3" style="animation-delay:1s">♫</text></g>
+    <g class="opera"><text class="nota" x="-3.5" y="-2">♪</text><text class="nota" x="14" y="-4" style="animation-delay:.5s">♫</text><text class="nota" x="-1.5" y="-6" style="animation-delay:1s">♪</text></g>
+    <g class="sk sk-dj"><text class="nota" x="-3" y="-3">♪</text><text class="nota" x="14" y="-5" style="animation-delay:1.1s">♫</text></g>
+    <g class="sk sk-mago sk-rei" fill="#ffd23f"><rect class="estrela" x="-2" y="-5" width=".6" height=".6"/><rect class="estrela" x="14" y="-4" width=".6" height=".6"/><rect class="estrela" x="0" y="-8" width=".5" height=".5"/></g>
+    <g class="sk sk-backup"><rect x="13" y="-3" width="6" height="1.4" fill="none" stroke="#ffd23f" stroke-width=".25"/><rect class="carrega" x="13.3" y="-2.7" width="5.4" height=".8" fill="#ffd23f"/></g>
+    <g class="sk sk-alerta"><text class="nota" x="14" y="-3" style="fill:#ff2a2a">!</text><text class="nota" x="-2.5" y="-4" style="fill:#ff2a2a;animation-delay:.9s">!</text></g>
+    <g class="sk sk-halloween">
+      <rect x="-5" y="4.2" width="3.4" height="2.8" fill="#ff8c1a"/><rect x="-3.6" y="3.5" width=".6" height=".7" fill="#2fd27a"/>
+      <g fill="#0a0a0a"><rect x="-4.4" y="5" width=".6" height=".5"/><rect x="-2.8" y="5" width=".6" height=".5"/><rect x="-4.2" y="6.1" width="2" height=".4"/></g>
+      <g fill="#2a1840"><rect x="15" y="-8" width="1" height=".6"/><rect x="14" y="-8.6" width="1" height=".6"/><rect x="16" y="-8.6" width="1" height=".6"/></g>
+    </g>
+    <g class="sk sk-natal" fill="#e8e6e1"><rect class="gota" x="-3" y="-8" width=".5" height=".5"/><rect class="gota" x="15" y="-9" width=".5" height=".5" style="animation-delay:.4s"/><rect class="gota" x="0" y="-10" width=".5" height=".5" style="animation-delay:.8s"/><rect class="gota" x="18" y="-7" width=".5" height=".5" style="animation-delay:.2s"/></g>
+    <g class="sk sk-junina">
+      <rect x="-6" y="-9.6" width="26" height=".15" fill="#e8e6e1" opacity=".5"/>
+      <polygon points="-5,-9.5 -3.4,-9.5 -4.2,-8" fill="#ff2a2a"/><polygon points="-1.5,-9.5 0.1,-9.5 -0.7,-8" fill="#ffd23f"/><polygon points="2,-9.5 3.6,-9.5 2.8,-8" fill="#4af626"/>
+      <polygon points="5.5,-9.5 7.1,-9.5 6.3,-8" fill="#6ea2ff"/><polygon points="9,-9.5 10.6,-9.5 9.8,-8" fill="#ff6fa8"/><polygon points="12.5,-9.5 14.1,-9.5 13.3,-8" fill="#ffd23f"/><polygon points="16,-9.5 17.6,-9.5 16.8,-8" fill="#ff2a2a"/>
+    </g>
+    <!-- confete: quando tudo volta ao ar e no ano novo -->
+    <g class="sk sk-festa">
+      <rect class="confete" x="-4" y="-10" width=".6" height=".6" fill="#ff2a2a"/><rect class="confete" x="-1" y="-11" width=".6" height=".6" fill="#ffd23f" style="animation-delay:.3s"/>
+      <rect class="confete" x="2" y="-10.5" width=".6" height=".6" fill="#4af626" style="animation-delay:.9s"/><rect class="confete" x="5" y="-11" width=".6" height=".6" fill="#6ea2ff" style="animation-delay:.5s"/>
+      <rect class="confete" x="8" y="-10" width=".6" height=".6" fill="#ff6fa8" style="animation-delay:1.2s"/><rect class="confete" x="11" y="-11" width=".6" height=".6" fill="#ffd23f" style="animation-delay:.2s"/>
+      <rect class="confete" x="14" y="-10.5" width=".6" height=".6" fill="#4af626" style="animation-delay:.7s"/><rect class="confete" x="17" y="-11" width=".6" height=".6" fill="#ff2a2a" style="animation-delay:1.4s"/>
+    </g>
+    <!-- neblina: na frente -->
+    <g class="ac neblina" fill="#9a978f" opacity=".45">
+      <rect class="faixa-nevoa" x="-6" y="1" width="16" height=".7"/><rect class="faixa-nevoa" x="4" y="4" width="16" height=".7"/>
+    </g>
+  </svg>
+</div>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nr = (v) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };  // números vindos do /extras: nunca vira HTML
+  const linkSeguro = (u) => /^https?:\/\//i.test(String(u || "")) ? u : "#";
+  const porIP = /^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname);
+  const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const CORES = { 1: "#0455A1", 2: "#007E5E", 3: "#EE372F", 4: "#FED304", 5: "#A1A2CE", 15: "#9EA0A2", 17: "#B8A35C" };
+  // "DNS e nomes .home · CT203" → o pedaço depois do último " · " vira <span class="ct"> (some no iPhone deitado)
+  const descSvc = (d) => { d = String(d || ""); const i = d.lastIndexOf(" · "); return i < 0 ? esc(d) : `${esc(d.slice(0, i))}<span class="ct">${esc(d.slice(i))}</span>`; };
+  const DIAS = ["DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO"];
+  const ESCALA_KM = 150, KM_RUIM = 60;  // trânsito por região (CET): barra cheia e vermelho a partir de
+  const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+  let ultimo = {};
+  const cl = $("claudinho");
+  // roupa do Claudinho: chuva > frio > neblina > noite > sol > nublado (?clima=… força um, para testar)
+  const FORCADO = new URLSearchParams(location.search).get("clima");
+  function climaDe(c) {
+    if (FORCADO) return FORCADO;
+    const t = (c.texto || "").toLowerCase(), temp = parseFloat(String(c.temp ?? "").replace(",", ".")), h = new Date().getHours();
+    if (/trovoada/.test(t)) return "tempestade";
+    if (/chuva|pancada|garoa/.test(t)) return "chuva";
+    if (temp <= 14) return "frio";
+    if (/neblina/.test(t)) return "neblina";
+    if (h < 6 || h >= 18) return "noite";
+    if (/limpo/.test(t) || (/parcial/.test(t) && temp >= 24)) return "sol";
+    return "nublado";
+  }
+
+  // relógio de uptime do host
+  let boot = 0;
+  setInterval(() => {
+    if (!boot || !$("uptime")) return;
+    const s = Math.floor((Date.now() - boot) / 1000), p = (n) => String(n).padStart(2, "0"), b = new Date(boot);
+    $("uptime").innerHTML = `${Math.floor(s / 86400)}<small>D</small>${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}<span class="seg">:${p(s % 60)}</span>`;
+    $("boot").textContent = `LIGADO DESDE ${p(b.getDate())}/${p(b.getMonth() + 1)} ${p(b.getHours())}:${p(b.getMinutes())}`;
+  }, 1000);
+
+  // relógio local
+  setInterval(() => { const t = new Date().toTimeString(); $("relogio").innerHTML = t.slice(0, 5) + "<small>:" + t.slice(6, 8) + "</small>"; }, 1000);
+
+  // aberto pelo nome → mostra o IP:porta; aberto pelo IP → mostra o endereço .home
+  function endereco(s) {
+    try { const u = new URL(porIP ? s.link : s.link_ip); return u.host + (u.pathname !== "/" ? u.pathname : ""); } catch (e) { return ""; }
+  }
+
+  function trocar(id, html) { const el = $(id); if (el && el.innerHTML !== html) el.innerHTML = html; }
+  // quadro HOST: consumo do servidor no mês atual (parcial) e nos 2 anteriores (energia.meses, do host); "" sem dado
+  function tabelaMeses(en) {
+    const NOMES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+    const meses = en && Array.isArray(en.meses) ? en.meses.slice(0, 3) : [];
+    const br = (v, c) => nr(v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
+    return meses.map((m) => {
+      const [a, mm] = String(m.mes || "").split("-"), nome = esc((NOMES[+mm - 1] || "?") + "/" + String(a || "").slice(2));
+      if (m.kwh == null) return `<div><b>${nome}</b><span class="nota">SEM MEDIÇÃO</span><span class="n">—</span><span class="n">—</span><span class="n w"></span></div>`;
+      // média em W: kWh ÷ horas do período (mês atual: de "desde" até agora; fechado: de "desde" até o fim do dia "ate")
+      const ini = new Date(m.desde + "T00:00:00"), fim = m.atual ? new Date() : new Date(new Date(m.ate + "T00:00:00").getTime() + 864e5);
+      const horas = (fim - ini) / 36e5, w = horas > 1 ? nr(m.kwh) * 1000 / horas : 0, til = m.estimado ? "~" : "";
+      return `<div class="${m.atual ? "atual" : m.estimado ? "est" : ""}"><b>${nome}</b><span class="nota">${m.atual ? "PARCIAL" : m.estimado ? "ESTIMADO" : "MEDIDO"}</span>`
+        + `<span class="n"><em>${til}${br(m.kwh, m.kwh < 10 ? 2 : 1)}</em> KWH</span><span class="n"><em>${til}R$ ${br(m.custo, 2)}</em></span><span class="n w">${w ? br(w, 0) + " W" : ""}</span></div>`;
+    }).join("");
+  }
+
+  function anel(valor, max, txt, un, rotulo, alto, i) {
+    const pct = Math.max(0, Math.min(valor / max, 1)) * 100;
+    return `<div class="anel ${alto ? "alto" : ""} liga" style="--i:${i}"><div class="roda"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="fundo" cx="20" cy="20" r="15.9" pathLength="100"/><circle class="valor" cx="20" cy="20" r="15.9" pathLength="100" style="stroke-dasharray:0 100" data-pct="${pct.toFixed(1)}"/><circle class="cortes" cx="20" cy="20" r="15.9" pathLength="100"/><circle class="aro" cx="20" cy="20" r="19.4"/></svg><div class="meio"><b>${txt}<small>${un}</small></b></div></div><span>${rotulo}</span></div>`;
+  }
+
+  function desenhar(d) {
+    const todos = d.grupos.flatMap((g) => g.itens);
+    const fora = todos.filter((s) => (s.situacao || (s.ok ? "ok" : "off")) === "off");
+    const emBackup = todos.filter((s) => s.situacao === "backup");
+    const bk = d.backup || {};
+    // topo
+    const dt = new Date(d.data + "T12:00:00");
+    const c = d.clima || {};
+    cl.dataset.clima = climaDe(c);
+    vestir(fora.length, bk.ativo, d);
+    const p2i = (n) => String(n).padStart(2, "0");
+    trocar("info", `<span class="clima">SÃO PAULO <b>${esc(c.temp ?? "—")} °C</b> <span class="cond">· ${esc((c.texto || "").toUpperCase())} </span>· ${c.min ?? "—"}–${c.max ?? "—"}°</span><span class="data">| <b class="longa">${DIAS[dt.getDay()]}, ${dt.getDate()} ${MESES[dt.getMonth()]} ${dt.getFullYear()}</b><b class="curta">${DIAS[dt.getDay()].slice(0, 3)} ${p2i(dt.getDate())}/${p2i(dt.getMonth() + 1)}</b></span>`);
+    // estado
+    trocar("qtd", `${todos.length} SERVIÇOS`);
+    const man = fora.length ? `<em class="alerta">${fora.length} FORA</em>DO AR` : `TUDO<em>NO AR</em>`;
+    if ($("manchete").innerHTML !== man) { $("manchete").innerHTML = man; $("manchete").dataset.t = fora.length ? `${fora.length} FORA\nDO AR` : "TUDO\nNO AR"; }
+    const txtBackup = bk.ativo ? `<span class="bk">Backup em andamento${bk.cts && bk.cts.length ? " · CT" + bk.cts.join(", CT") : ""}${emBackup.length ? ` · amarelo: <b>${emBackup.map((s) => esc(s.nome)).join(", ")}</b>` : ""}</span>` : "";
+    trocar("sub", fora.length ? `Fora: <b>${fora.map((s) => esc(s.nome)).join(", ")}</b>${txtBackup ? " · " + txtBackup : ""}`
+      : txtBackup ? `${txtBackup}&nbsp;<span class="cursor"></span>` : `Todos respondem · Kuma sem alertas&nbsp;<span class="cursor"></span>`);
+    $("radar").classList.toggle("alerta", fora.length > 0);
+    trocar("radar", todos.map((s, k) => `<i class="${s.situacao === "backup" ? "bk" : fora.includes(s) ? "off" : ""}" title="${esc(s.nome)}" style="left:${(50 + 36 * Math.cos(k * 2.4) * ((k % 3 + 1) / 3)).toFixed(1)}%;top:${(50 + 36 * Math.sin(k * 2.4) * ((k % 3 + 1) / 3)).toFixed(1)}%;animation-delay:${(k * 0.17).toFixed(2)}s"></i>`).join(""));
+    // host
+    const h = d.host || {};
+    if (h.uptime) boot = Date.now() - h.uptime * 1000;
+    const novoHost = JSON.stringify({ ...h, uptime: 0 });
+    // energia (o painel.py manda null se o host passar de 10 min sem mandar)
+    const en = d.energia, rs = (v) => "R$ " + nr(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const enHtml = en ? `<span>ENERGIA</span><b>${nr(en.w).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}<small>W</small></b>`
+      + `<span><em>${rs(en.preco)}</em>/KWH</span><span class="en-hoje">HOJE <em>${rs(en.hoje.custo)}</em></span>` : "";
+    if ($("energia")) trocar("energia", enHtml);
+    if ($("en-meses")) trocar("en-meses", tabelaMeses(en));
+    if (ultimo.host !== novoHost) {
+      ultimo.host = novoHost;
+      const aneis = [
+        anel(h.cts ?? 0, h.cts_total || 1, h.cts ?? "—", `/${h.cts_total ?? "—"}`, "CTs", h.cts < h.cts_total, 3),
+        anel(h.cpu ?? 0, 100, h.cpu ?? "—", "%", "CPU", h.cpu > 85, 4),
+        anel(h.mem ?? 0, 100, h.mem ?? "—", "%", "MEMÓRIA", h.mem > 90, 5),
+        anel(h.bloq ?? 0, 30, h.dns != null ? (h.dns / 1000).toFixed(1).replace(".", ",") : "—", "K", "DNS HOJE", false, 6)];
+      const atuais = $("medidores").querySelectorAll(".anel");
+      if (!atuais.length) {
+        // primeira vez: monta e anima do zero
+        $("medidores").innerHTML = `<div class="rot"><b>HOST</b><span>IMAC · PVE</span></div>` + aneis.join("") + `<div class="uptime"><span>UPTIME</span><b id="uptime">—</b><span id="boot"></span></div><div class="energia" id="energia">${enHtml}</div><div class="en-meses" id="en-meses">${tabelaMeses(en)}</div>`;
+        requestAnimationFrame(() => setTimeout(() => $("medidores").querySelectorAll(".valor").forEach((v) => (v.style.strokeDasharray = `${v.dataset.pct} 100`)), 350));
+      } else {
+        // depois: só move o arco e troca o número (sem redesenhar nem reiniciar animação)
+        const novo = document.createElement("div");
+        novo.innerHTML = aneis.join("");
+        novo.querySelectorAll(".anel").forEach((n, i) => {
+          const a = atuais[i];
+          a.classList.toggle("alto", n.classList.contains("alto"));
+          a.querySelector(".valor").style.strokeDasharray = `${n.querySelector(".valor").dataset.pct} 100`;
+          const b = a.querySelector(".meio b"), nb = n.querySelector(".meio b");
+          if (b.innerHTML !== nb.innerHTML) { b.innerHTML = nb.innerHTML; b.classList.remove("tick"); void b.offsetWidth; b.classList.add("tick"); }
+        });
+      }
+    }
+    // São Paulo
+    const sp = d.sp || {};
+    // CET sem responder há mais de 30 min: aviso no lugar de "CET" e os últimos números apagados
+    $("tr-total").closest(".transito").classList.toggle("parado", !!sp.cet_fora);
+    trocar("tr-fonte", sp.cet_fora ? `<span class="aviso">CET FORA DO AR${sp.transito ? ` · ${esc(sp.transito.atualizado)}` : ""}</span>` : "CET");
+    if (sp.transito) {
+      const regs = ["sul", "leste", "oeste", "norte", "centro"].map((r) => [r, sp.transito[r] || "0 km (0%)"]);
+      const km = (t) => parseInt(t) || 0;
+      // escala fixa: barra cheia = ESCALA_KM de lentidão na região (antes era relativa à maior região do momento)
+      trocar("tr-total", `${parseInt(sp.transito.total)}<small> KM</small>`);
+      trocar("tr-reg", regs.map((r) => `<div><span>${r[0].toUpperCase()}</span><s><i class="${km(r[1]) >= KM_RUIM ? "v" : ""}" style="width:${Math.min(km(r[1]) / ESCALA_KM * 100, 100).toFixed(0)}%"></i></s><em>${km(r[1])} KM</em></div>`).join(""));
+    }
+    if (sp.metro) {
+      const todas = sp.metro.todas || [];
+      const mal = todas.filter((l) => !/Normal|Encerrada/.test(l.situacao));
+      trocar("mt-res", mal.length ? `<span class="ruim">${mal.length} COM PROBLEMA</span>` : todas.every((l) => /Encerrada/.test(l.situacao)) ? "FORA DO HORÁRIO" : `<span class="ok">NORMAL</span>`);
+      trocar("mt-lin", todas.map((l) => { const n = parseInt(l.nome); const ruim = !/Normal|Encerrada/.test(l.situacao); return `<span class="${ruim ? "mal" : ""}" style="border-color:${CORES[n] || "#666"}" title="${esc(l.nome)}: ${esc(l.situacao)}">${n}</span>`; }).join(""));
+    }
+    if (sp.rodizio) trocar("rodizio", `RODÍZIO: <b>${esc(sp.rodizio.hoje)}</b> · ${esc(sp.rodizio.agora.replace(/[^\wÀ-ú ]/g, "").trim())}`);
+    if (sp.extras) {
+      // o dólar foi para a aba ECONOMIA (27/10); aqui fica só o próximo feriado ("Finados · 02/11 (seg)", "6 dias" ou "amanhã")
+      const [frNome, frData] = String(sp.extras.feriado || "").split(" · ");
+      const frN = parseInt(sp.extras.faltam);
+      trocar("fr-data", esc((frData || "—").toUpperCase()).replace(/ (\([^)]*\))$/, '<span class="dsem"> $1</span>'));  // "(DOM)" some no iPhone deitado
+      trocar("fr-faltam", frN ? `${frN}<small> ${frN > 1 ? "DIAS" : "DIA"}</small>` : esc(String(sp.extras.faltam || "—").toUpperCase()));
+      trocar("feriado", esc(frNome || "—"));
+    }
+    // serviços
+    // (números e tempos mudam a cada 30 s: são trocados no lugar, sem redesenhar a lista e reiniciar as animações)
+    let k = 0;
+    const ultimoG = Math.max(0, d.grupos.findIndex((g) => g.nome === "Monitoramento"));  // a Oracle fica embaixo dela (longe do Claudinho)
+    const html = d.grupos.map((g, gi) => `${gi === ultimoG ? `<div class="coluna">` : ""}<div class="p grupo" style="--i:${4 + gi}"><div class="rot"><b>${esc(g.nome.toUpperCase())}</b><span>${String(g.itens.length).padStart(2, "0")}</span></div>${g.itens.map((s) => {
+      const sit = s.situacao || (s.ok ? "ok" : "off");
+      return `<a class="svc ${sit === "off" ? "off" : sit === "backup" ? "bk" : ""}" href="${esc(porIP ? s.link_ip : s.link)}" target="_blank" rel="noopener noreferrer"><span class="pt" style="--d:${(k++ * 0.37 % 2.6).toFixed(2)}s"></span><span class="n">${esc(s.nome)}<small>${descSvc(s.desc)}</small><small class="end">${esc(endereco(s))}</small></span><span class="num" data-s="${esc(s.nome)}"></span><span class="seta">↗</span></a>`;
+    }).join("")}</div>${gi === ultimoG ? `<div class="p oracle" style="--i:${5 + gi}"><div class="rot"><b>ORACLE ARM</b><span>CT209 · CAÇADOR</span></div><div class="oc" id="oracle-corpo"></div></div></div>` : ""}`).join("");
+    if (ultimo.grupos !== html) {
+      const primeira = !ultimo.grupos;
+      ultimo.grupos = html; $("grupos").innerHTML = html;
+      if (primeira) $("grupos").querySelectorAll(".grupo, .oracle").forEach((g) => g.classList.add("liga"));
+    }
+    desenharOracle(d.oracle);
+    desenharExtras(d);
+    if (window.encaixarTablet) requestAnimationFrame(window.encaixarTablet);
+    todos.forEach((s) => {
+      const el = $("grupos").querySelector(`[data-s="${CSS.escape(s.nome)}"]`);
+      if (!el) return;
+      const [v, r] = (s.num || "").split("|");
+      const sit = s.situacao || (s.ok ? "ok" : "off");
+      // disponibilidade de 30 dias (Uptime Kuma): amarelo abaixo de 99%, vermelho abaixo de 95%
+      const up30 = nr(s.up30);
+      const up = s.up30 == null ? "" : `<i class="up ${up30 < 95 ? "ruim" : up30 < 99 ? "meh" : ""}" title="Disponibilidade nos últimos 30 dias (Uptime Kuma)">30D ${up30.toLocaleString("pt-BR", { maximumFractionDigits: up30 >= 99.995 ? 0 : 2 })}%</i>`;
+      const num = (sit === "off" ? "FORA DO AR" : sit === "backup" ? esc((s.motivo || "backup").toUpperCase()) : s.num ? `<b>${esc(v)}</b>${esc(r)}` : s.ms != null ? `${s.ms} MS` : "—") + up;
+      if (el.innerHTML !== num) el.innerHTML = num;
+    });
+    // faixas (só reescreve quando muda, para não reiniciar a rolagem)
+    const logs = (d.logs || []).map((l) => `<span class="${l.tipo}"><time>${esc(l.quando)}</time><i>${esc(l.tag)}</i><em>${esc(l.txt)}</em></span>`);
+    const logsHtml = logs.length ? [...logs, ...logs].join("") : "<span><em>Nada nas últimas 24 h</em></span>";
+    if (ultimo.logs !== logsHtml) { ultimo.logs = logsHtml; $("logs").innerHTML = logsHtml; $("logs").style.setProperty("--tempo", Math.max(40, logs.length * 9) + "s"); }
+    const nots = (d.noticias || []).map((n) => `<a href="${esc(linkSeguro(n.link))}" target="_blank" rel="noopener"><i>${esc(n.fonte)}</i><em>${esc(n.titulo)}</em></a>`);
+    const notsHtml = nots.length ? [...nots, ...nots].join("") : "<span><em>Carregando notícias…</em></span>";
+    if (ultimo.nots !== notsHtml) { ultimo.nots = notsHtml; $("noticias").innerHTML = notsHtml; $("noticias").style.setProperty("--tempo", Math.max(60, nots.length * 10) + "s"); }
+  }
+
+  // caçador da VM ARM da Oracle (CT209): o host manda status e tentativas a cada 2 min
+  const NOME_TENT = { cap: "sem capacidade", lento: "Oracle pediu calma", rede: "falha de conexão", ok: "VM criada", erro: "erro" };
+  const SELO = { tentando: "TENTANDO", criada: "VM CRIADA", parado: "PARADO", sem: "SEM SINAL", aguardando: "AGUARDANDO" };
+  let oracleAntes = "";
+  // "00:19:58" ou "1.02:03:04" (dias.hh:mm:ss, como o Sonarr manda) → "19 MIN", "1 H 20", "2 D"
+  function falta(t) {
+    if (!t) return "";
+    const m = /^(?:(\d+)\.)?(\d+):(\d+):(\d+)$/.exec(t);
+    if (!m) return "";
+    const min = (+(m[1] || 0)) * 1440 + (+m[2]) * 60 + (+m[3]);
+    return min >= 2880 ? `${Math.round(min / 1440)} D` : min >= 60 ? `${Math.floor(min / 60)} H ${String(min % 60).padStart(2, "0")}` : `${Math.max(min, 1)} MIN`;
+  }
+  const gb = (b) => (b / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: b >= 1e11 ? 0 : 1 });
+  function ha(ms) {  // tempo desde uma data, curto
+    const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    return min < 60 ? `HÁ ${min} MIN` : min < 2880 ? `HÁ ${Math.round(min / 60)} H` : `HÁ ${Math.round(min / 1440)} DIAS`;
+  }
+  // linha do meio: chave do campeonato, discos, internet (Speedtest), FURIA (CS2) e ASF
+  function desenharExtras(d) {
+    const dls = d.downloads || [];  // quadro BAIXANDO saiu (05/11); a fila ainda alimenta o "CHEGOU:" do Claudinho
+    // discos: uso dos storages + temperatura (SMART); amarelo a partir de 70%, vermelho a partir de 85%
+    const ds = d.discos || [];
+    trocar("dc-saude", ds.length && ds.every((x) => x.saude === "PASSED") ? `<span class="ok">SMART OK</span>` : ds.length ? `<span class="ruim">SMART: VER</span>` : "SMART");
+    trocar("dc-lista", ds.map((x) => `<div class="dc ${x.pct >= 85 ? "cheio" : x.pct >= 70 ? "medio" : ""}"><span><b>${esc(x.nome)}</b>${x.temp != null ? `<span class="temp">${x.temp}°C</span>` : ""}</span><span><b>${x.pct}%</b> · ${gb(x.usado)}/${gb(x.total)} GB</span><s class="barrinha"><i style="width:${x.pct}%"></i></s></div>`).join("") || `<div class="vazio">Sem dados do Proxmox.</div>`);
+    // internet: última medição grande + linha das últimas 24 medições (download); embaixo, o uso da rede agora
+    const st = d.speedtest || [], rd = d.rede || {}, serie = rd.serie || [];
+    const mb = (v) => (v >= 10 ? Math.round(v) : v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })).toLocaleString("pt-BR");
+    let rede = "";
+    if (serie.length) {
+      const u = serie[serie.length - 1], top = rd.top, maxR = Math.max(1, ...serie.map((x) => Math.max(x.down, x.up))), n = serie.length;
+      const linha = (k) => serie.map((x, i) => `${(i / Math.max(n - 1, 1) * 100).toFixed(1)},${(17 - x[k] / maxR * 16).toFixed(1)}`).join(" ");
+      rede = `<div class="rede"><span>AGORA</span><b class="e">↓ ${mb(u.down)}</b><b>↑ ${mb(u.up)}</b><span>MBPS</span>`
+        + (top && top.down + top.up >= .1 ? `<small title="CT${esc(top.ct)} ${esc(top.nome)}">CT${esc(top.ct)}</small>` : "") + `</div>`
+        + `<svg class="rede-linha" viewBox="0 0 100 18" preserveAspectRatio="none" aria-hidden="true"><polyline class="s" points="${linha("up")}"/><polyline class="e" points="${linha("down")}"/></svg>`;
+    }
+    if (st.length) {
+      const u = st[st.length - 1], vals = st.map((x) => x.down), max = Math.max(...vals) * 1.1, min = Math.min(...vals) * .9, n = vals.length;
+      const pts = vals.map((v, i) => `${(i / Math.max(n - 1, 1) * 100).toFixed(1)},${(38 - (v - min) / Math.max(max - min, 1) * 34).toFixed(1)}`);
+      trocar("st-quando", ha(new Date(u.quando.replace(" ", "T")).getTime()));
+      trocar("st-corpo", `<div class="st"><div><b>${nr(u.down)}<small>MBPS</small></b><span>↓ DOWNLOAD</span></div><div><b>${nr(u.up)}<small>MBPS</small></b><span>↑ UPLOAD</span></div><div><b>${String(nr(u.ping)).replace(".", ",")}<small>MS</small></b><span>PING</span></div></div>`
+        + `<svg class="st-linha" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polygon class="area" points="0,40 ${pts.join(" ")} 100,40"/><polyline class="traco" points="${pts.join(" ")}"/></svg>`
+        + `<div class="st-eixo"><span>${esc(st[0].quando.slice(11, 16))}</span><span>MÍN ${nr(Math.min(...vals))} · MÁX ${nr(Math.max(...vals))}</span><span>${esc(u.quando.slice(11, 16))}</span></div>` + rede);
+    } else trocar("st-corpo", `<div class="vazio">Aguardando o host mandar os testes.</div>` + rede);
+    // FURIA: jogos de CS2 ao vivo e próximos (Liquipedia, via painel.py); ao vivo = já começou e ainda está no quadro deles.
+    // Durante o jogo, se o painel tem a chave da Cito: rounds do mapa, cronômetro do round (corre aqui, a cada 1 s) e bomba
+    const fu = d.furia || {}, fj = fu.jogos || [], fv = fu.vivo;
+    const p2 = (n) => String(n).padStart(2, "0");
+    const quando = (t, curto) => {
+      const dt = new Date(t * 1000), hoje = new Date(), am = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1);
+      const hm = `${p2(dt.getHours())}:${p2(dt.getMinutes())}`;
+      if (dt.toDateString() === hoje.toDateString()) return `HOJE ${hm}`;
+      if (dt.toDateString() === am.toDateString()) return `${curto ? "AMANHÃ" : "AMANHÃ"} ${hm}`;
+      return curto ? `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)} ${hm}` : `${DIAS[dt.getDay()].slice(0, 3)} ${p2(dt.getDate())}/${p2(dt.getMonth() + 1)} ${hm}`;
+    };
+    const prox = fj.find((j) => !j.ao_vivo), vivo = fj.some((j) => j.ao_vivo);
+    trocar("fu-estado", vivo ? `<span class="ok"><i class="vivo-ponto"></i>AO VIVO</span>` : fu.fora ? `<span class="ruim">SEM DADOS</span>`
+      : prox ? `EM ${(() => { const m = Math.max(1, Math.round((prox.t - Date.now() / 1000) / 60)); return m >= 2880 ? `${Math.round(m / 1440)} DIAS` : m >= 60 ? `${Math.floor(m / 60)} H` : `${m} MIN`; })()}` : "LIQUIPEDIA");
+    furiaRelogio = vivo && fv && fv.tempo != null ? { tempo: +fv.tempo, recebido: fv.recebido, bomba: fv.bomba } : null;
+    const placarVivo = vivo && fv ? `<div class="fv"><span class="r">${esc(fv.rounds[0] ?? "—")}<small>×</small>${esc(fv.rounds[1] ?? "—")}</span>`
+      + `<span class="x">${fv.mapas && fv.mapas[0] != null ? `MAPAS ${esc(fv.mapas[0])}–${esc(fv.mapas[1])}` : ""}</span>`
+      + `<span class="c ${fv.bomba ? "bomba" : ""}" id="fv-tempo">${relogioTexto()}</span>`
+      + `<span class="b">${fv.bomba ? "<strong>BOMBA PLANTADA</strong> · " : ""}${fv.round ? `ROUND ${esc(fv.round)}` : ""}${fv.mapa ? ` · ${esc(String(fv.mapa).toUpperCase())}` : ""} · ~60 S ATRÁS</span></div>` : "";
+    const lista = vivo && fv ? fj.slice(0, 2) : fj.slice(0, 3);
+    trocar("fu-corpo", placarVivo + (lista.length ? lista.map((j) => {
+      const placar = j.placar && (j.placar[0] || j.placar[1]) ? `${esc(j.placar[0] || "0")} – ${esc(j.placar[1] || "0")}` : "";
+      return `<div class="fu ${j.ao_vivo ? "vivo" : ""}"><b title="${esc(j.contra)}"><small>×</small>${esc(j.contra)}</b><em>${j.ao_vivo ? (placar || "AO VIVO") : quando(j.t)}</em>`
+        + `<span title="${esc(j.torneio)}">${esc([j.torneio, j.fase].filter(Boolean).join(" · ").toUpperCase())}</span></div>`;
+    }).join("") : `<div class="vazio">${fu.fora ? "Aguardando a Liquipedia." : "Nenhum jogo de CS2 marcado."}</div>`));
+    // chave do campeonato do próximo jogo (ou do jogo ao vivo); grupo em dupla eliminação vira só o caminho da FURIA
+    const ch = fu.chave;
+    const FASE = { "Quarterfinals": "QUARTAS", "Semifinals": "SEMI", "Grand Final": "FINAL", "Final": "FINAL", "Third Place Match": "3º LUGAR",
+                   "Round of 16": "OITAVAS", "Upper Bracket Quarterfinals": "QUARTAS", "Upper Bracket Semifinals": "SEMI", "Upper Bracket Final": "FINAL" };
+    if (ch && ch.rodadas && ch.rodadas.length) {
+      trocar("ch-titulo", `CHAVE · ${esc(ch.torneio.toUpperCase())}`);
+      trocar("ch-fase", esc((ch.secao || "").toUpperCase()) + (ch.caminho ? " · FURIA" : ""));
+      const nomeFase = (i) => ch.caminho ? `RODADA ${i + 1}` : FASE[ch.fases[i]] || (ch.fases[i] || `RODADA ${i + 1}`).toUpperCase();
+      trocar("ch-corpo", ch.rodadas.map((r, i) => `<div class="ch-col"><small>${esc(nomeFase(i))}</small>` + r.map((j, k) => {
+        const nos = j.lados.some((l) => l.nome === "FURIA" || l.curto === "FURIA"), jogado = j.lados.some((l) => l.venceu);
+        const aoVivo = !jogado && j.t && j.t <= Date.now() / 1000 && nos && vivo;
+        const terceiro = !ch.caminho && k === 1 && i === ch.rodadas.length - 1 && ch.fases.includes("Third Place Match");
+        return `<div class="ch-j ${nos ? "nos" : ""} ${aoVivo ? "vivo" : ""}">` + [0, 1].map((n) => {
+          const l = j.lados[n] || {};
+          return `<div class="ch-l ${l.venceu ? "ganhou" : ""} ${l.nome === "FURIA" ? "furia" : ""}"><b title="${esc(l.nome || "")}">${esc(l.curto || l.nome || "A DEFINIR")}</b><em>${esc(l.placar || "")}</em></div>`;
+        }).join("") + (jogado ? "" : `<span class="ch-q">${terceiro ? "3º · " : ""}${aoVivo ? "AO VIVO" : j.t ? quando(j.t, true) : "A DEFINIR"}</span>`) + `</div>`;
+      }).join("") + `</div>`).join(""));
+    } else {
+      trocar("ch-titulo", "CHAVE"); trocar("ch-fase", "LIQUIPEDIA");
+      trocar("ch-corpo", `<div class="vazio">${fu.fora ? "Aguardando a Liquipedia." : "FURIA sem campeonato com chave agora."}</div>`);
+    }
+    // ASF: contas online e jogos/pacotes grátis pegos hoje
+    const a = d.asf;
+    trocar("asf-corpo", a ? `<div class="asf-n"><b>${nr(a.online)}<small>/${nr(a.ativas)}</small></b><span>CONTAS ONLINE</span></div>`
+      + `<div class="asf-g"><b>${nr(a.gratis_hoje).toLocaleString("pt-BR")}</b><span>GRÁTIS HOJE</span></div>` : `<div class="vazio">Aguardando o host.</div>`);
+    // Claudinho comemora quando um download sai da fila (terminou e foi para a biblioteca); todos veem juntos (mesma busca de dados)
+    const nomes = new Set(dls.map((x) => x.nome));
+    if (dlAntes) for (const n of dlAntes) if (!nomes.has(n)) { chegou(n); break; }
+    dlAntes = nomes;
+  }
+  let dlAntes = null;
+  let furiaRelogio = null;
+  function relogioTexto() {
+    if (!furiaRelogio) return "";
+    const resta = Math.max(0, Math.round(furiaRelogio.tempo - (agora() / 1000 - furiaRelogio.recebido)));
+    return `${Math.floor(resta / 60)}:${p2g(resta % 60)}`;
+  }
+  const p2g = (n) => String(n).padStart(2, "0");
+  setInterval(() => { if (furiaRelogio) trocar("fv-tempo", relogioTexto()); }, 1000);
+  function chegou(nome) {
+    cl.classList.add("festa"); acao("pulo", true);
+    falar("CHEGOU: " + nome.toUpperCase().slice(0, 30));
+    setTimeout(() => cl.classList.remove("festa"), 3000);
+  }
+
+  function desenharOracle(o) {
+    o = o || {};
+    const s = o.status || {}, p = (n) => String(n).padStart(2, "0");
+    const hm = (d) => `${p(d.getHours())}:${p(d.getMinutes())}`;
+    // painel acabou de ligar e o host ainda não mandou o status: AGUARDANDO (SEM SINAL só se passar de 10 min)
+    const seg = agora() / 1000, semDado = !o.recebido || seg - o.recebido > 600, novo = !o.recebido && seg - (o.ligado || 0) < 600;
+    const est = novo ? "aguardando" : semDado ? "sem" : SELO[s.estado] ? s.estado : "sem";
+    if (oracleAntes === "tentando" && est === "criada") { festa(); setTimeout(() => falar("A ORACLE CEDEU!"), 1500); }
+    oracleAntes = est;
+    const tent = o.tent || [];
+    const trilha = Array.from({ length: 60 }, (_, i) => {
+      const t = tent[tent.length - 60 + i];
+      return t ? `<i class="${t.k}" title="${hm(new Date(t.t * 1000))} · ${NOME_TENT[t.k]}"></i>` : "<i></i>";
+    }).join("");
+    let dur = "—";
+    if (s.inicio) { const m = Math.max(0, Math.floor((Date.now() - new Date(s.inicio)) / 60000)); dur = m >= 1440 ? `${Math.floor(m / 1440)}D ${Math.floor(m % 1440 / 60)}H` : `${Math.floor(m / 60)}H ${p(m % 60)}M`; }
+    const ult = s.ultima ? hm(new Date(s.ultima)) : "—";
+    const linha2 = est === "criada" ? `<div class="info"><span>IP <b>${esc(s.ip || "—")}</b></span><span>SSH <b class="cmd">ubuntu@${esc(s.ip || "IP")}</b></span></div>`
+      : est === "parado" ? `<div class="info"><span class="ruim">${esc(s.resultado || "parou")}</span></div>`
+      : `<div class="info"><span>ÚLTIMA <b>${ult}</b> · ${esc(s.resultado || "—")}</span><span>24 H <b>${(o.dia ?? 0).toLocaleString("pt-BR")}</b></span></div>`;
+    trocar("oracle-corpo", `<div class="l1"><b class="num">${s.tentativas != null ? Number(s.tentativas).toLocaleString("pt-BR") : "—"}<small>TENTATIVAS</small></b><span class="selo ${est}">${SELO[est]}</span></div>
+      <div class="trilha">${trilha}</div>${linha2}<div class="info"><span>CAÇANDO HÁ <b>${dur}</b></span><span>A1.FLEX · 4 OCPU · 24 GB</span></div>`);
+  }
+
+  async function atualizar() {
+    try {
+      const r = await fetch("/api/tudo", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      desenhar(await r.json());
+      document.body.classList.remove("sem-sinal");
+    } catch (e) {
+      document.body.classList.add("sem-sinal");
+    }
+  }
+
+  // Claudinho: diz oi ao abrir, fala de vez em quando, faz gracinhas e troca de skin.
+  // skin: alerta (algo fora) > backup > data especial > escolhida no clique (vale até o fim do dia) > roupa do clima (sol/frio/noite) > skin do dia
+  const SKINS = { hacker: "HACKER", astronauta: "ASTRONAUTA", chef: "CHEF", pirata: "PIRATA", cowboy: "COWBOY", mago: "MAGO", dj: "DJ", rei: "REI", ninja: "NINJA", mib: "MIB", mj: "REI DO POP", ryu: "RYU", juice: "999", senna: "SENNA", prateado: "FREDDIE PRATEADO",
+    alerta: "BOMBEIRO", backup: "OBRAS", halloween: "HALLOWEEN", natal: "NATAL", anonovo: "ANO NOVO", junina: "FESTA JUNINA" };
+  const COMUNS = ["hacker", "astronauta", "chef", "pirata", "cowboy", "mago", "dj", "rei", "ninja", "mib", "mj", "ryu", "juice", "senna", "prateado"];
+  const BAIXAS = ["", "hacker", "dj", "ninja", "mib", "ryu", "juice", "senna", "prateado"];  // cabem embaixo do guarda-chuva; as outras sobem a copa (data-alto)
+  const FORCA_SKIN = new URLSearchParams(location.search).get("skin");
+  const sorteia = (l, r = Math.random) => l[Math.floor(r() * l.length)];
+  let escolha = null;  // skin escolhida no clique; vem do servidor (/claudinho), igual para todos
+
+  // sincronia entre navegadores: todos sorteiam pelo relógio do servidor, então fazem a mesma coisa na mesma hora
+  let desvio = 0, melhorRtt = Infinity;
+  const agora = () => Date.now() + desvio;
+  function acertarRelogio(t0, servidor) {
+    const rtt = Date.now() - t0;
+    melhorRtt += 1;  // aceita aos poucos amostras piores, para corrigir se o relógio do aparelho andar
+    if (rtt <= melhorRtt) { melhorRtt = rtt; desvio = servidor + rtt / 2 - Date.now(); }
+  }
+  // sorteio repetível: mesma chave → mesma sequência em qualquer navegador
+  function semente(...partes) {
+    let s = 2166136261;
+    for (const c of partes.join("|")) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
+    return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  // roda fn uma vez por janela de "passo" ms, em fase + até "folga" ms (o mesmo instante para todos)
+  function noRitmo(nome, passo, folga, fn, fase = 0) {
+    const quando = (k) => k * passo + fase + semente(nome, k)() * folga;
+    let feito = -Infinity;
+    (function proximo() {
+      let k = Math.max(Math.floor(agora() / passo) - 1, feito + 1);
+      while (quando(k) <= agora()) k++;
+      setTimeout(() => { feito = k; fn(semente(nome, k, "sorteio")); proximo(); }, quando(k) - agora());
+    })();
+  }
+  function dataEspecial(d) {
+    const m = d.getMonth() + 1, dia = d.getDate();
+    if (m === 10 && dia >= 25) return "halloween";
+    if (m === 12 && dia <= 26) return "natal";
+    if ((m === 12 && dia === 31) || (m === 1 && dia === 1)) return "anonovo";
+    if (m === 6) return "junina";
+    return "";
+  }
+  function skinDe(fora, backup) {
+    const clima = cl.dataset.clima, d = new Date();
+    if (FORCA_SKIN !== null) return FORCA_SKIN;
+    if (fora) return "alerta";
+    if (backup) return "backup";
+    if (dataEspecial(d)) return dataEspecial(d);
+    if (escolha !== null) return escolha;
+    if (["sol", "frio", "noite"].includes(clima)) return "";
+    return COMUNS[Math.floor((d - d.getTimezoneOffset() * 60000) / 864e5) % COMUNS.length];
+  }
+  let estado = { fora: 0, backup: false }, dados = {};
+  function vestir(fora, backup, d) {
+    if (d) dados = d;
+    const antes = cl.dataset.skin, s = skinDe(fora, backup);
+    if (s !== antes) {
+      cl.dataset.skin = s;
+      if (antes !== undefined) { efeitoTroca(); if (FRASES_SKIN[s] && (s === "alerta" || s === "backup")) falar(sorteia(FRASES_SKIN[s], semente("vestir", Math.floor(agora() / 30000)))); }
+    }
+    if (estado.fora > 0 && fora === 0) festa();
+    estado = { fora, backup };
+    cl.toggleAttribute("data-alto", !BAIXAS.includes(s));
+    cl.toggleAttribute("data-calor", ((dados.host || {}).cpu ?? 0) > 70 || (dados.discos || []).some((x) => x.pct > 80));
+    $("nome-claudinho").textContent = "CLAUDINHO" + (SKINS[s] ? " // " + SKINS[s] : "");
+  }
+  function efeitoTroca() { cl.classList.remove("troca"); void cl.offsetWidth; cl.classList.add("troca"); setTimeout(() => cl.classList.remove("troca"), 450); }
+  // iPhone deitado: alterna as 4 telas a cada 15 s (1 → 2 → 3 → 4 economia); com serviço fora, fica na tela dos serviços. Tocar nos tracinhos avança na hora.
+  // O botão AUTO liga/desliga a troca só neste aparelho (localStorage, não vai para o servidor)
+  const raiz = document.documentElement;
+  const telaAtual = () => raiz.classList.contains("tela-4") ? 4 : raiz.classList.contains("tela-3") ? 3 : raiz.classList.contains("tela-2") ? 2 : 1;
+  function irPara(t) { raiz.classList.toggle("tela-2", t === 2); raiz.classList.toggle("tela-3", t === 3); raiz.classList.toggle("tela-4", t === 4); }
+  let girar = true, giro;
+  try { girar = localStorage.getItem("painel-giro") !== "0"; } catch (e) {}
+  function agendarGiro() {
+    clearInterval(giro);
+    if (girar) giro = setInterval(() => { if (raiz.classList.contains("celular-deitado")) irPara(estado.fora > 0 ? 2 : telaAtual() % 4 + 1); }, 15000);
+  }
+  function mostrarGiro() { const b = $("giro"); b.textContent = girar ? "⟳ AUTO" : "❚❚ PARADO"; b.classList.toggle("parado", !girar); b.setAttribute("aria-pressed", girar); }
+  $("tracos").addEventListener("click", () => { irPara(telaAtual() % 4 + 1); agendarGiro(); });
+  $("giro").addEventListener("click", () => {
+    girar = !girar;
+    try { localStorage.setItem("painel-giro", girar ? "1" : "0"); } catch (e) {}
+    mostrarGiro(); agendarGiro();
+  });
+  mostrarGiro(); agendarGiro();
+  function festa() { cl.classList.add("festa"); acao("pulo"); falar(cl.dataset.skin === "ryu" ? "YOU WIN!" : cl.dataset.skin === "prateado" ? "WE ARE THE CHAMPIONS!" : "VOLTOU TUDO!"); setTimeout(() => cl.classList.remove("festa"), 3000); }
+
+  // gracinhas: f = falas (uma sorteada, após "quando" ms), f2 = segunda fala no meio, depois = emenda outra
+  const ACOES = {
+    pulo: { t: 1400 }, olha: { t: 2600 }, vira: { t: 1300 }, estica: { t: 1500, f: ["AAAAHH...", "ESTALOU ALGUMA COISA"] },
+    danca: { t: 2400, f: ["TUNTS TUNTS", "OLHA O PASSINHO", "SEXTOU? NÃO? DANÇO IGUAL"] },
+    cafe: { t: 5000, f: ["CAFÉ É VIDA", "SÓ MAIS UM GOLE", "CAFÉ: MEU COMBUSTÍVEL"], quando: 2200 },
+    piao: { t: 1200, depois: "tonto" }, tonto: { t: 2200, f: ["TÔ TONTO...", "VEJO 20 CONTAINERS", "QUEM GIROU O PAINEL?"] },
+    espirro: { t: 1600, f: ["ATCHIM!", "ATCHIM! ALERGIA A BUG"], quando: 950 },
+    tropeco: { t: 2600, f: ["NINGUÉM VIU ISSO", "FOI DE PROPÓSITO", "QUEM DEIXOU ESSE CABO AQUI?"], quando: 2000 },
+    soneca: { t: 5000, depois: "susto" }, susto: { t: 1000, f: ["TÔ ACORDADO!", "EU NÃO TAVA DORMINDO", "HEIN? TUDO NO AR!"] },
+    moonwalk: { t: 2400, f: ["MOONWALK DE PIXEL"], fSkin: { mj: ["HEE-HEE!", "MOONWALK DE PIXEL"] } },  // "HEE-HEE!" é só do MJ
+    ponta: { t: 1800, f: ["AOW!", "SHAMONE!"], fSkin: { mj: ["HEE-HEE!", "AOW!", "SHAMONE!"] }, quando: 500 }, careta: { t: 2000, f: ["BLEH!", "LÁLÁLÁ, NÃO TÔ OUVINDO"] },
+    pum: { t: 2800, f: ["FUI EU NÃO", "FOI O CT206", "CHEIRO DE HARDWARE"], quando: 1100 },
+    assobia: { t: 2600, f: ["FIU FIU ♪", "NADA ACONTECENDO AQUI"] }, pacote: { t: 2000, f: ["PING!"], f2: "PONG!" },
+    impaciente: { t: 2600, f: ["VAI DEMORAR?", "TÔ ESPERANDO...", "CADÊ O ALERTA? TÔ ENTEDIADO"] },
+    selfie: { t: 1400, f: ["XIS!", "FOTO PRO INSTAGRAM", "SAIU TREMIDA"], quando: 300 },
+    hadouken: { t: 2400, f: ["HADOUKEN!"], quando: 700 }, shoryuken: { t: 1300, f: ["SHORYUKEN!"], quando: 250 },
+    tatsumaki: { t: 1600, f: ["TATSUMAKI!", "TATSUMAKI SENPUKYAKU!"], quando: 150 },
+    freestyle: { t: 4200, f: ["FREESTYLE!", "999 NO MICROFONE", "SEM PAPEL, SÓ IMPROVISO"], quando: 300, f2: "RIMA COM PROXMOX!" },
+    corrente: { t: 1800, f: ["999!", "BRILHA, 999"], quando: 500 },
+    acelera: { t: 2200, f: ["VRUUUM!", "ACELERA!", "VOLTA MAIS RÁPIDA!"], quando: 400 },
+    bandeira: { t: 3000, f: ["TAN, TAN, TAN!", "É DO BRASIL!"], quando: 300, f2: "TEMA DA VITÓRIA ♪" },
+    eo: { t: 3200, f: ["Ê-ÔÔÔ!", "ÊÊÊ-Ô!", "ÊÔ, ÊÔ, ÊÔ!"], quando: 300, f2: "AGORA VOCÊS!" },
+    fugiu: { t: 4400, f: () => fugas(), quando: 200, f2: () => voltas() },  // bordão do Prateado: sai correndo pela borda e volta
+    opera: { t: 3300, f: () => ["GALILEO! GALILEO!", "MAMA, UUUUH...", ...(dados.host ? [`MAMA, UUUH... ${dados.host.mem}% DE RAM`] : [])], quando: 200, f2: "PROXMOX MAGNIFICOOO!" },
+    ofusca: { t: 2400, f: () => brilhos(), quando: 200 },
+    varejeira: { t: 3100, f: ["DANÇA DA MOSCA VAREJEIRA!", "BZZZZZ!", "OLHA A VAREJEIRA!"], quando: 200 },
+    bravo: { t: 3000, f: ["PARA DE ME CUTUCAR!", "EI! SEM CUTUCAR!", "VOU CHAMAR O PI-HOLE!"], fSkin: { senna: ["AQUI É DEMOCRACIA, QUEM MANDA SOU EU!"], prateado: ["NÃO ENCOSTA, SUJA DE PRATA!", "VAI MANCHAR O SEU TERNO!", "CUTUCA DE NOVO QUE O PAPAI FOGE!"] } },
+    flash: { t: 3600, ini: "OLHA AQUI, POR FAVOR", em: 1100, efeito: apagarMemoria, quando: 2000,
+      f: ["VOCÊ NÃO VIU NADA", "FOI SÓ GÁS DO PÂNTANO REFLETINDO EM VÊNUS", "ESTE PAINEL SEMPRE ESTEVE VERDE", "NUNCA HOUVE UM CT100",
+        "O UPTIME SEMPRE FOI 100%", "VOCÊ SÓ VEIO OLHAR O CLIMA", "QUE ORACLE? NÃO EXISTE ORACLE", "NENHUM BACKUP FALHOU. NUNCA."] } };
+  const SO_EMENDA = ["tonto", "susto", "bravo", "flash", "ponta", "hadouken", "shoryuken", "tatsumaki", "freestyle", "corrente", "acelera", "bandeira", "eo", "varejeira", "fugiu", "opera", "ofusca"];  // flash: só no ritmo próprio, com a skin MIB; as outras só com a skin delas (MJ, Ryu, 999, Senna, Prateado)
+  let fazendo = "", vez = 0;
+  function acao(nome, forcar, r = Math.random) {
+    const a = ACOES[nome], id = ++vez;
+    if (calmo || (fazendo && !forcar)) { vez--; return; }
+    if (fazendo) cl.classList.remove("acao-" + fazendo);
+    fazendo = nome; cl.classList.add("acao-" + nome);
+    if (a.ini) falar(a.ini);
+    if (a.efeito) setTimeout(() => vez === id && a.efeito(), a.em || 0);
+    let falas = (a.fSkin && a.fSkin[cl.dataset.skin]) || a.f;  // fSkin: fala própria de uma skin nessa gracinha
+    if (typeof falas === "function") falas = falas();  // função: falas montadas com os números do painel
+    if (falas) setTimeout(() => vez === id && falar(sorteia(falas, r)), a.quando || 0);
+    if (a.f2) setTimeout(() => vez === id && falar(typeof a.f2 === "function" ? sorteia(a.f2(), r) : a.f2), a.t * .55);
+    setTimeout(() => {
+      if (vez !== id) return;
+      cl.classList.remove("acao-" + nome); fazendo = "";
+      if (a.depois) acao(a.depois, true, r);
+    }, a.t);
+  }
+  const dormindo = () => cl.dataset.clima === "noite" && cl.dataset.skin !== "alerta";
+  // neuralizador: clarão na tela toda e o painel volta embaçado
+  function apagarMemoria() {
+    const f = $("flash");
+    f.classList.remove("dispara"); document.body.classList.remove("esquecido"); void f.offsetWidth;
+    f.classList.add("dispara"); document.body.classList.add("esquecido");
+    setTimeout(() => { f.classList.remove("dispara"); document.body.classList.remove("esquecido"); }, 2300);
+  }
+  // uma gracinha a cada 12–30 s, sorteada igual em todos os navegadores
+  function gracinha(r) {
+    const chove = /chuva|tempestade/.test(cl.dataset.clima);  // segurando o guarda-chuva: sem café e sem virar
+    if (cl.dataset.skin === "mj" && !dormindo() && r() < .6) return acao(sorteia(["moonwalk", "ponta", "danca"], r), false, r);  // MJ: quase sempre dança
+    if (cl.dataset.skin === "ryu" && !dormindo() && r() < .6) return acao(sorteia(["hadouken", "hadouken", "shoryuken", "tatsumaki"], r), false, r);  // Ryu: quase sempre golpe
+    if (cl.dataset.skin === "juice" && !dormindo() && r() < (tocaJuice() ? .9 : .6)) return acao(sorteia(["freestyle", "corrente", "danca"], r), false, r);  // 999: freestyle (mais ainda com Juice no Lucky)
+    if (cl.dataset.skin === "senna" && !dormindo() && r() < .6) return acao(sorteia(["acelera", "acelera", "bandeira", "pulo"], r), false, r);  // Senna: acelera e comemora
+    if (cl.dataset.skin === "prateado" && !dormindo() && r() < (tocaQueen() ? .9 : .6)) return acao(sorteia(["eo", "varejeira", "fugiu", "fugiu", "opera", "ofusca", "danca"], r), false, r);  // Prateado: Ê-Ô, papai fugiu e dança esquisita
+    if (!dormindo()) acao(sorteia(Object.keys(ACOES).filter((a) => !SO_EMENDA.includes(a) && !(chove && (a === "cafe" || a === "vira"))), r), false, r);
+  }
+  const tocaJuice = () => { const lk = dados.lucky; return !!(lk && lk.conectado && !lk.pausado && /juice\s*wrld/i.test(`${lk.titulo} ${lk.artista}`)); };
+  const tocaQueen = () => { const lk = dados.lucky; return !!(lk && lk.conectado && !lk.pausado && /queen|freddie mercury/i.test(`${lk.titulo} ${lk.artista}`)); };
+  // números do painel prontos para as falas
+  function servicos() {
+    const it = (dados.grupos || []).flatMap((g) => g.itens || []);
+    const pior = it.filter((x) => x.up30 != null).sort((a, b) => a.up30 - b.up30)[0];
+    return { ok: it.filter((x) => x.ok).length, tot: it.length, pior };
+  }
+  const reais = (v) => "R$ " + Number(v).toFixed(2).replace(".", ",");
+  const diasUp = () => Math.floor(((dados.host || {}).uptime || 0) / 86400);
+  // "PAPAI FUGIU!": o bordão, cada vez fugindo de (ou para) uma parte do servidor
+  function fugas() {
+    const l = ["PAPAI FUGIU!", "PAPAI FUGIU... PRO CT206 VER FILME", "PAPAI FUGIU DO PI-HOLE!", "PAPAI FUGIU, MAS O BACKUP FICOU"];
+    const or = (dados.oracle || {}).status || {}, asf = dados.asf, st = (dados.speedtest || []).slice(-1)[0], sv = servicos(), rod = ((dados.sp || {}).rodizio) || {};
+    if (or.estado === "tentando" && or.tentativas) l.push(`PAPAI FUGIU PRA ORACLE! ${Number(or.tentativas).toLocaleString("pt-BR")} TENTATIVAS`);
+    if (asf && asf.gratis_hoje) l.push(`PAPAI FUGIU COM ${asf.gratis_hoje.toLocaleString("pt-BR")} JOGOS DO ASF`);
+    if (st) l.push(`PAPAI FUGIU A ${st.down} MEGA!`);
+    if (sv.tot) l.push(`PAPAI FUGIU E DEIXOU ${sv.ok}/${sv.tot} NO AR`);
+    if (/vigor/i.test(rod.agora || "") && rod.hoje) l.push(`PAPAI FUGIU DO RODÍZIO: ${rod.hoje.toUpperCase()}`);
+    if ((dados.downloads || []).length) l.push("PAPAI FUGIU PRA FILA DO QBIT");
+    return l;
+  }
+  function voltas() {
+    const n = diasUp(), h = dados.host || {};
+    return ["PAPAI VOLTOU!", "VOLTEI! NINGUÉM CAIU?", ...(n ? [`PAPAI VOLTOU. ${n} DIAS DE UPTIME INTACTOS`] : []), ...(h.cts ? [`VOLTEI! ${h.cts}/${h.cts_total} CTS NO LUGAR`] : [])];
+  }
+  function brilhos() {
+    const n = diasUp(), sv = servicos();
+    return ["OLHA O BRILHO!", "PRATA POLIDA, SERVIDOR LIMPO", ...(n ? [`${n} DIAS DE UPTIME: BRILHANDO!`] : []), ...(sv.tot ? [`${sv.ok}/${sv.tot} SERVIÇOS BRILHANDO`] : [])];
+  }
+  // falas do Prateado com os serviços e números do servidor
+  function frasesPrateado() {
+    const h = dados.host || {}, l = [], e = dados.energia, asf = dados.asf, st = (dados.speedtest || []).slice(-1)[0], sv = servicos(), lk = dados.lucky || {};
+    const or = (dados.oracle || {}).status || {};
+    if (sv.tot) l.push(`${sv.ok} SERVIÇOS NA PLATEIA. Ê-Ô!`);
+    if (h.dns) l.push(`${h.dns.toLocaleString("pt-BR")} CONSULTAS DNS: O PÚBLICO PEDE BIS`);
+    if (h.cpu != null) l.push(h.cpu > 60 ? `CPU EM ${h.cpu}%: AGUDO DEMAIS!` : `CPU EM ${h.cpu}%: AQUECENDO A VOZ`);
+    if (asf && asf.online) l.push(`${asf.online} CONTAS NO ASF: MEU FÃ-CLUBE`);
+    if (e && e.w) l.push(`${String(e.w).replace(".", ",")} W: DIVA ECONÔMICA`);
+    if (e && e.mes) l.push(`${reais(e.mes.custo)} DE LUZ NO MÊS. PRATA BARATA`);
+    if (or.estado === "tentando") l.push("A ORACLE NÃO QUER O PAPAI");
+    if (st) l.push(`${st.down} MEGA: I WANT TO BREAK FREE DO LAG`);
+    if (!lk.conectado) l.push("LUCKY, SOLTA UM QUEEN AÍ!");
+    l.push("KUMA, O PAPAI TÁ NO AR?", "JELLYFIN, CADÊ MEU SHOW?", "O PI-HOLE BLOQUEOU MEU EMPRESÁRIO");
+    return l;
+  }
+  const OI = ["EI!", "CÓCEGAS NÃO!", "OPA, VISITA", "PODE CLICAR, EU DEIXO", "MÃO FRIA!", "SIM, SOU EU", "TIRA O MOUSE DA MINHA CARA"];
+  cl.addEventListener("mouseenter", () => {
+    if (dormindo()) return falar(sorteia(["SHHH... TÔ DORMINDO", "ZZZ... VOLTA AMANHÃ"]));
+    acao("pulo"); if (!fazendo || fazendo === "pulo") falar(sorteia(OI));
+  });
+  // clique troca a skin (só vale enquanto não há alerta, backup ou data especial); 5 cliques rápidos = bravo.
+  // O clique vai para o servidor e volta como evento para todos os navegadores (inclusive este).
+  let cliques = [], vistos = -1;
+  function aplicarClique(e) {
+    if (e.tipo === "bravo") return acao("bravo", true, semente("bravo", e.v));
+    escolha = e.skin;
+    vestir(estado.fora, estado.backup);
+    falar(cl.dataset.skin !== escolha ? "AGORA NÃO DÁ!" : escolha ? "AGORA SOU " + SKINS[escolha] : "SEM FANTASIA");
+  }
+  function receber(c) {
+    if (vistos < 0) {  // ao abrir: só pega a skin do dia, sem repetir cliques antigos
+      if (c.skin !== escolha) { escolha = c.skin; vestir(estado.fora, estado.backup); }
+    } else for (const e of c.eventos) if (e.v > vistos) { vistos = e.v; aplicarClique(e); }
+    vistos = Math.max(vistos, c.v);
+  }
+  async function sincronizar() {
+    const t0 = Date.now();
+    try {
+      const r = await fetch("/claudinho?desde=" + Math.max(vistos, 0), { cache: "no-store", signal: AbortSignal.timeout(2500) });
+      const c = await r.json();
+      acertarRelogio(t0, c.agora);
+      receber(c);
+    } catch (e) {}
+  }
+  async function clicar(pedido) {
+    try {
+      const r = await fetch("/claudinho", { method: "POST", body: JSON.stringify(pedido), signal: AbortSignal.timeout(2500) });
+      if (!r.ok) throw new Error(r.status);
+      receber(await r.json());
+    } catch (e) { aplicarClique({ ...pedido, v: Date.now() }); }  // sem servidor: troca só aqui
+  }
+  cl.addEventListener("click", () => {
+    cliques = cliques.filter((t) => Date.now() - t < 2500).concat(Date.now());
+    if (cliques.length >= 5) { cliques = []; return clicar({ tipo: "bravo" }); }
+    if (fazendo === "bravo") return;
+    const ordem = ["", ...COMUNS];
+    clicar({ tipo: "skin", skin: ordem[(ordem.indexOf(cl.dataset.skin) + 1) % ordem.length] });
+  });
+  // os olhos seguem o mouse
+  const olhos = cl.querySelector(".olhos");
+  if (!calmo) {
+    let pend = false;
+    addEventListener("mousemove", (e) => {
+      if (pend) return;
+      pend = true;
+      requestAnimationFrame(() => {
+        pend = false;
+        const r = cl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width * .45), dy = e.clientY - (r.top + r.height * .6), n = Math.hypot(dx, dy) || 1;
+        olhos.style.transform = `translate(${(dx / n * .6).toFixed(2)}px, ${(dy / n * .4).toFixed(2)}px)`;
+      });
+    });
+  }
+
+  // falas
+  const FRASES = ["OI!", "TUDO NO AR?", "OLÁ, HUMANO", "SOU O CLAUDINHO", "ME CLICA!", "FUNCIONA NA MINHA MÁQUINA", "JÁ TENTOU DESLIGAR E LIGAR?",
+    "É SEMPRE O DNS", "NÃO FUI EU QUE MEXI NO CABO", "SONHO EM SER UM XEON", "IMAC 2017 GUERREIRO", "404: VONTADE NÃO ENCONTRADA", "UPTIME > VIDA SOCIAL",
+    "ME DÁ MAIS RAM?", "CHMOD 777 NO CORAÇÃO", "ESTOU DE OLHO EM VOCÊ", "SE CAIR, A CULPA É DO WI-FI", "100% PIXEL ARTESANAL", "EU QUE SEGURO ESSE PAINEL",
+    "SUDO FAZ UM CAFÉ PRA MIM", "MEU PET É O BACKUP", "CTRL+Z NA VIDA", "O PI-HOLE BLOQUEOU MINHA ALEGRIA", "RODO EM 26×20 PIXELS", "JÁ FEZ BACKUP HOJE? EU JÁ",
+    "TRABALHO 24/7 E NEM GANHO VR", "NÃO SOU BUG, SOU FEATURE", "GIT PUSH --FORCE NA SEGUNDA", "TÔ RODANDO EM PRODUÇÃO, SEM PRESSÃO"];
+  const SONHOS = ["ZZZ... MAIS 5 MINUTOS", "ZZZ... SUDO... DORMIR", "ZZZ... OVELHA 1... OVELHA 10...", "ZZZ... NÃO, O DNS NÃO...", "ZZZ... XEON... 64 GB..."];
+  // falas com os números do painel
+  function frasesDados() {
+    const h = dados.host || {}, c = dados.clima || {}, l = [], agora = new Date(), dia = agora.getDay(), hr = agora.getHours();
+    if (h.uptime) { const n = Math.floor(h.uptime / 86400); l.push(n ? `${n} ${n > 1 ? "DIAS" : "DIA"} SEM CAIR. ORGULHO.` : "LIGUEI AGORA, CALMA"); }
+    if (h.dns) l.push(`${h.dns.toLocaleString("pt-BR")} CONSULTAS DNS. CURIOSOS!`);
+    if (h.cpu != null) l.push(h.cpu > 60 ? `CPU EM ${h.cpu}%! SOCORRO` : `CPU EM ${h.cpu}%. MOLEZA`);
+    if (h.mem != null) l.push(`${h.mem}% DA RAM. CABE MAIS UM CT?`);
+    if (c.temp != null) l.push(`${c.temp} °C LÁ FORA. AQUI: QUENTINHO`);
+    const or = (dados.oracle || {}).status || {};
+    if (or.estado === "tentando" && or.tentativas) l.push(`${Number(or.tentativas).toLocaleString("pt-BR")} TENTATIVAS NA ORACLE. PERSISTENTE!`, "ORACLE, LIBERA ESSA VM!", "UM DIA A ORACLE CEDE");
+    const dl = (dados.downloads || []).find((x) => x.estado === "downloading" && x.pct > 0 && x.pct < 100);
+    if (dl) l.push(`BAIXANDO ${dl.nome.toUpperCase().slice(0, 22)}: ${Math.round(dl.pct)}%`, "O QBIT TÁ SUANDO");
+    const st = (dados.speedtest || []).slice(-1)[0];
+    if (st) l.push(`INTERNET A ${st.down} MEGA. VOA!`);
+    if (st && cl.dataset.skin === "senna") l.push(st.down >= 400 ? `${st.down} MEGA: POLE POSITION!` : `${st.down} MEGA? DÁ PRA MELHORAR NO BOX`);
+    if (cl.dataset.skin === "senna" && /chuva|tempestade/.test(cl.dataset.clima)) l.push("CHUVA? MELHOR AINDA", "NA CHUVA EU ANDO MAIS RÁPIDO");
+    const lk = dados.lucky;
+    if (lk && lk.conectado && !lk.pausado && lk.titulo) l.push(`TOCANDO: ${lk.titulo.toUpperCase().slice(0, 24)}`, "AUMENTA ESSE SOM!");
+    if (tocaJuice()) l.push("É JUICE WRLD NO LUCKY! 999", "ESSA É DO 999!");
+    if (tocaQueen()) l.push("É QUEEN NO LUCKY! Ê-Ô!", cl.dataset.skin === "prateado" ? "ESSA É MINHA, DARLING!" : "CHAMA O PRATEADO!");
+    if (cl.dataset.skin === "prateado" && cl.dataset.clima === "sol") l.push("NO SOL EU OFUSCO!", "PRATA NO SOL: CUIDADO COM OS OLHOS");
+    const asf = dados.asf;
+    if (asf && asf.gratis_hoje) l.push(`${asf.gratis_hoje.toLocaleString("pt-BR")} JOGOS GRÁTIS HOJE`);
+    const cheio = (dados.discos || []).find((x) => x.pct > 80);
+    if (cheio) l.push(`DISCO ${cheio.nome} EM ${cheio.pct}%! ESPAÇO!`, "TÁ FICANDO APERTADO AQUI");
+    const e = dados.energia, sv = servicos(), top = (dados.rede || {}).top, ssd = (dados.discos || []).find((x) => x.temp);
+    if (e && e.w) l.push(`${String(e.w).replace(".", ",")} W AGORA. MENOS QUE UMA LÂMPADA`);
+    if (e && e.hoje) l.push(`${reais(e.hoje.custo)} DE LUZ HOJE. BARATINHO`);
+    if (sv.tot) l.push(sv.ok === sv.tot ? `${sv.tot}/${sv.tot} SERVIÇOS NO AR` : `${sv.ok}/${sv.tot} NO AR... CADÊ O RESTO?`);
+    if (sv.pior) l.push(sv.pior.up30 >= 100 ? "30 DIAS SEM NADA CAIR!" : `${sv.pior.nome.toUpperCase()}: ${sv.pior.up30.toFixed(1).replace(".", ",")}% EM 30 DIAS`);
+    if (top && top.down >= 1) l.push(`O ${top.nome.toUpperCase()} TÁ PUXANDO ${String(top.down).replace(".", ",")} MEGA`);
+    if (st && st.ping) l.push(`PING DE ${String(st.ping).replace(".", ",")} MS. RAPIDINHO`);
+    if (asf && asf.online) l.push(`${asf.online} CONTAS FARMANDO NO ASF`);
+    if (ssd) l.push(`DISCO A ${ssd.temp} °C. FRESQUINHO`);
+    if (cl.dataset.skin === "prateado") l.push(...frasesPrateado());
+    if (h.mem != null) l.push(`${h.mem}% DE RAM: CABE MAIS, MAS VAI DEVAGAR`);
+    if (h.uptime > 86400) l.push(`${Math.floor(h.uptime / 86400)} DIAS DURO, SEM CAIR`);
+    if (h.cpu != null && h.cpu < 30) l.push(`CPU EM ${h.cpu}%: TÔ SÓ NO ESQUENTA`);
+    if (or.estado === "tentando" && or.tentativas) l.push(`${Number(or.tentativas).toLocaleString("pt-BR")} NÃOS DA ORACLE. TÔ ACOSTUMADO`);
+    if (sv.pior && sv.pior.up30 < 100) l.push(`${sv.pior.nome.toUpperCase()} VIVE CAINDO. IGUAL MEU ÂNIMO`);
+    if (dl) l.push("O QBIT TÁ METENDO BRONCA");
+    if (dia === 1 && hr < 12) l.push("SEGUNDA DE NOVO...");
+    if (dia === 5 && hr >= 17) l.push("SEXTOU!!!");
+    if (hr === 12) l.push("HORA DO ALMOÇO. EU COMO BYTES");
+    if (hr >= 1 && hr < 5) l.push("VAI DORMIR, HUMANO");
+    return l;
+  }
+  const FRASES_CLIMA = {
+    sol: ["DIA DE PRAIA?", "PROTETOR SOLAR!", "SOLZÃO, HEIN"], chuva: ["LEVA GUARDA-CHUVA!", "QUE CHUVA...", "DIA DE FICAR EM CASA"],
+    tempestade: ["TROVÃO!", "SEGURA O NOBREAK", "TOMARA QUE NÃO CAIA A LUZ"], nublado: ["CÉU CINZA HOJE", "VAI CHOVER?"],
+    neblina: ["NÃO VEJO NADA", "QUE NEBLINA"], frio: ["BRRR, QUE FRIO", "CADÊ MEU CASACO?"], noite: ["HORA DE DORMIR?", "OS SERVIDORES NÃO DORMEM"] };
+  const ano = new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0);
+  const FRASES_SKIN = {
+    hacker: ["ACESSO CONCEDIDO", "SUDO SOU EU", "ESTOU DENTRO"], astronauta: ["HOUSTON, TUDO OK", "PING ATÉ A LUA", "GRAVIDADE ZERO"],
+    chef: ["SERVIÇO NO PONTO", "RECEITA: 1 PROXMOX", "BEM PASSADO?"], pirata: ["ARRR!", "TERRA À VISTA", "O TESOURO É O UPTIME"],
+    cowboy: ["YEEHAW!", "ESSA REDE É MINHA", "LAÇANDO PACOTES"], mago: ["ABRACADABRA", "UPTIME MÁGICO", "VOCÊ NÃO VAI CAIR!"],
+    dj: ["SOLTA O SOM", "LUCKY, TOCA AÍ", "TUNTS TUNTS"], rei: ["SALVE O REI", "CURVEM-SE AO UPTIME"], ninja: ["SILÊNCIO...", "LATÊNCIA ZERO", "INVISÍVEL NA REDE"],
+    mib: ["NADA PARA VER AQUI", "ESTE PAINEL NÃO EXISTE", "TEM ALIEN NO CT206", "ÓCULOS ESCUROS, SEMPRE"],
+    ryu: ["ROUND 1... FIGHT!", "HADOUKEN!", "O PRÓXIMO ROUND É CONTRA O BUG", "TREINO TODO DIA, IGUAL BACKUP", "SHORYUKEN NO LAG!", "PERFECT!"],
+    senna: ["AQUI É DEMOCRACIA, QUEM MANDA SOU EU!", "VRUUUM!", "POLE POSITION NO UPTIME", "DOMINGO DE CORRIDA!", "ACELERA, AYRTON!", "NINGUÉM ULTRAPASSA ESSE SERVIDOR", "SEMPRE NO LIMITE"],
+    juice: ["999", "LUCID DREAMS NO SERVIDOR", "LEGENDS NEVER DIE, NEM O UPTIME", "ALL CONTAINERS ARE THE SAME", "ROBBERY? SÓ SE FOR DE CPU", "FREESTYLE DE UMA HORA? FÁCIL"],
+    prateado: ["Ê-ÔÔÔ!", "PAPAI FUGIU!", "EU SOU O FREDDIE MERCURY PRATEADO!", "I WANT TO BREAK FREE... DO CT206", "THE SHOW MUST GO ONLINE", "DON'T STOP ME NOW, NEM O BACKUP",
+      "BOHEMIAN PROXMOX", "PRATEADO DA CABEÇA AOS PÉS", "WE WILL, WE WILL PING YOU", "ESSA TINTA NÃO SAI NO BANHO", "MAMA, UUUUH, O UPTIME TÁ ALTO"],
+    mj: ["HEE-HEE!", "BEAT IT, BUG!", "BILLIE JEAN NÃO É MINHA VM", "ANNIE, ARE YOU OK? E O CT206?", "SMOOTH UPTIME", "É THRILLER NO SERVIDOR"],
+    alerta: ["ALGO CAIU!", "CHAMEM O SUPORTE!", "APAGANDO INCÊNDIO"], backup: ["SALVANDO TUDO...", "NÃO DESLIGA!", "BACKUP EM OBRAS"],
+    halloween: ["BUUU!", "DOCES OU BUGS?", "QUE MEDO DE 404"], natal: ["HO HO HO", "FELIZ NATAL!", "PRESENTE: 0 ALERTAS"],
+    anonovo: ["FELIZ " + ano + "!", "UPTIME NOVO!"], junina: ["ARRAIÁ!", "OLHA A COBRA!", "É MENTIRA!"] };
+  // pimenta: duplo sentido (+18) e humor negro, liberados pelo usuário em 23/10. Humor negro só com containers e processos;
+  // nas skins de pessoas reais, nada sobre a morte, drogas ou a vida pessoal delas
+  FRASES.push("SÓ ENTRA COM SSH E CHAVE", "GOSTO DE CONEXÃO PERSISTENTE", "AQUI É TUDO NO PELO: SEM KUBERNETES", "TAMANHO NÃO IMPORTA, LATÊNCIA SIM",
+    "PODE METER MAIS RAM QUE EU AGUENTO", "SOU HARD... DISK", "FAZ UM FORK EM MIM", "SEM CAPINHA NÃO: SÓ HTTPS", "PEQUENO, MAS É SSD", "ME MONTA QUE EU SOU NFS",
+    "ENTRA DEVAGAR QUE A PORTA É 22", "PORTA ABERTA NO ROTEADOR? AQUI NÃO, SAFADO", "MEU CABO É CATEGORIA 6, NÃO REPARA",
+    "MATEI UM PROCESSO HOJE. KILL -9, SEM DÓ", "TENHO PROCESSOS ZUMBIS NO PORÃO", "O CT100 FOI DESTRUÍDO. EU VI TUDO.", "O OOM KILLER ESCOLHE QUEM VIVE",
+    "/DEV/NULL: CEMITÉRIO DOS BYTES", "QUANDO EU MORRER, ME RESTAURA DO BACKUP", "ENTERREI 3 CONTAINERS ESSA SEMANA", "RM -RF É MEU JEITO DE SUPERAR",
+    "PROCESSO ÓRFÃO: O PAI DEU KILL E SUMIU", "VM 103: NÃO PERGUNTE");
+  SONHOS.push("ZZZ... MAIS FUNDO... NO DIRETÓRIO...", "ZZZ... ME DÁ ROOT...", "ZZZ... KILL -9 NELES...");
+  OI.push("MÃO BOBA, HEIN!", "ME PEGA DE JEITO, MAS SEM DERRUBAR", "SÓ COM CONSENTIMENTO DO FIREWALL", "AÍ NÃO, QUE É A PORTA USB");
+  ACOES.bravo.f.push("CUTUCA MAIS QUE EU GOSTO... MENTIRA, PARA", "ASSIM VOCÊ ME DÁ KERNEL PANIC");
+  const PIMENTA_CLIMA = { sol: ["SUANDO EM LUGAR QUE NEM SABIA QUE TINHA"], chuva: ["DIA DE CHUVA, DIA DE CONCHINHA"], frio: ["TÔ ENCOLHIDO DE FRIO, NÃO REPARA"],
+    tempestade: ["SE CAIR A LUZ, EU MORRO. LITERALMENTE"], noite: ["A NOITE É DOS PROCESSOS SAFADOS"], neblina: ["NA NEBLINA NINGUÉM VÊ O QUE A GENTE FAZ"], nublado: ["CÉU CINZA, IGUAL MEU FUTURO"] };
+  const PIMENTA = {
+    hacker: ["ENTRO EM QUALQUER SISTEMA, SE DEIXAR", "BRUTE FORCE? SÓ COM CARINHO", "INVADI E NÃO LIGUEI NO DIA SEGUINTE"],
+    astronauta: ["QUER CONHECER MEU FOGUETE?", "NO ESPAÇO NINGUÉM OUVE SEU GRITO", "DECOLAGEM EM 3, 2... JÁ FOI? FOI RÁPIDO"],
+    chef: ["PROVA MEU MOLHO", "GOSTA DE LINGUIÇA? DIGO, DE LOG?", "AQUI SE COME BEM E SE DEITA MELHOR"],
+    pirata: ["QUER VER MEU TESOURO?", "ARRR, MASTRO EM PÉ!", "O PAPAGAIO JÁ VIU DE TUDO NESSE NAVIO"],
+    cowboy: ["MONTA QUE EU SEGURO", "SEGURA O PEÃO!", "OITO SEGUNDOS? EU AGUENTO MAIS"],
+    mago: ["MINHA VARINHA FAZ MILAGRE", "ABRACADABRA: SUMIU O PROCESSO. PRA SEMPRE."],
+    dj: ["SOLTA O GRAVE ATÉ TREMER O HD", "QUER VER COMO EU MEXO NOS BOTÕES?"],
+    rei: ["AJOELHA... PRA LIGAR O CABO", "O TRONO É MEU. O PAPEL HIGIÊNICO TAMBÉM"],
+    ninja: ["ENTRO E SAIO SEM NINGUÉM PERCEBER", "MATO PROCESSO NO ESCURO, SEM TESTEMUNHA"],
+    mib: ["JÁ VI ALIEN PELADO, NADA ME ASSUSTA", "APAGO SUA MEMÓRIA E SEU HISTÓRICO", "TERNO PRETO PRO VELÓRIO DO CONTAINER"],
+    ryu: ["MEU HADOUKEN SAI NA MÃO", "SHORYUKEN: DE BAIXO PRA CIMA", "K.O. NO PROCESSO. NÃO LEVANTA MAIS"],
+    senna: ["ENTRO RÁPIDO NA CURVA, SEGURA", "TRÊS PEDAIS E EU SEI USAR TODOS", "NA CHUVA EU NÃO DERRAPO"],
+    juice: ["MEU FLOW É LONGO", "999 VEZES SEM PARAR", "RIMO A NOITE INTEIRA"],
+    mj: ["PEGO NO PASSO, NÃO REPARA. HEE-HEE!", "AGARRA E GIRA, AOW!", "SÓ USO UMA LUVA. A OUTRA MÃO TÁ OCUPADA"],
+    prateado: ["TEM MUITA GENTE QUE QUER O PAPAI", "PRATEADO ATÉ ONDE VOCÊ NÃO VÊ", "PROCESSO ÓRFÃO? O PAPAI FUGIU", "SUNGA BRANCA ESCONDE POUCA COISA"],
+    alerta: ["ALGO MORREU. VOU AVISAR A FAMÍLIA", "CHAMEM O IML DOS CONTAINERS"], backup: ["SE DER RUIM TEM CÓPIA. DE VOCÊ NÃO"],
+    halloween: ["O CT100 VOLTOU PRA ME ASSOMBRAR", "O DISCO MORTO SUSSURRA À NOITE"], natal: ["O PAPAI NOEL TAMBÉM FUGIU", "MEU PRESENTE: UM PROCESSO MORTO"],
+    anonovo: ["ANO NOVO, MESMOS BUGS, MESMA SOLIDÃO"], junina: ["OLHA A COBRA! É GRANDE, HEIN", "QUENTÃO E PROCESSO QUENTE"] };
+  // humor negro com a morte das pessoas reais das skins: liberado pelo usuário em 23/10 (ele pede para tirar o que não gostar)
+  const NEGRO_REAIS = {
+    senna: ["TAMBURELLO? AQUI SÓ TEM CURVA DE APRENDIZADO", "ESSE SERVIDOR NÃO BATE NO MURO", "IMOLA FOI MEU ÚLTIMO REBOOT", "SEM SAFETY CAR NESSA VIDA"],
+    juice: ["LEGENDS NEVER DIE. EU FUI O TESTE", "21 ANOS? MEU IMAC TÁ DURANDO MAIS", "ENGOLI TUDO NA REVISTA DO AEROPORTO. ERRO.", "DESCONECTEI ANTES DO CHORUS"],
+    mj: ["PROPOFOL? AQUI É SÓ SLEEP MODE", "O MÉDICO ERROU A DOSE, O ADMIN NÃO ERRA", "DORMI E NÃO VOLTEI. IGUAL O CT100", "THIS IS IT. FOI MESMO"],
+    prateado: ["ANOTHER ONE BITES THE DUST: É MEU HINO", "WHO WANTS TO LIVE FOREVER? SÓ MEU UPTIME", "THE SHOW MUST GO ON... ATÉ 1991", "O FREDDIE FOI, O PRATEADO FICOU"] };
+  for (const k in NEGRO_REAIS) FRASES_SKIN[k] = [...FRASES_SKIN[k], ...NEGRO_REAIS[k]];
+  for (const k in PIMENTA) FRASES_SKIN[k] = [...(FRASES_SKIN[k] || []), ...PIMENTA[k]];
+  for (const k in PIMENTA_CLIMA) FRASES_CLIMA[k] = [...(FRASES_CLIMA[k] || []), ...PIMENTA_CLIMA[k]];
+  function falar(txt) { $("balao").textContent = txt; cl.classList.add("fala"); setTimeout(() => cl.classList.remove("fala"), 3200); }
+  const h0 = new Date().getHours();
+  setTimeout(() => falar(h0 < 5 ? "BOA MADRUGADA!" : h0 < 12 ? "BOM DIA!" : h0 < 18 ? "BOA TARDE!" : "BOA NOITE!"), 1600);
+  // uma fala a cada 50 s (7 s depois da atualização dos dados, para todos lerem os mesmos números)
+  function falaDaVez(r) {
+    if (dormindo()) return falar(sorteia(SONHOS, r));
+    const doClima = FRASES_CLIMA[cl.dataset.clima] || [], daSkin = FRASES_SKIN[cl.dataset.skin] || [], dosDados = frasesDados(), daEco = frasesEco(), x = r();
+    falar(sorteia(x < .2 && daSkin.length ? daSkin : x < .35 && doClima.length ? doClima : x < .52 && dosDados.length ? dosDados : x < .75 && daEco.length ? daEco : FRASES, r));
+  }
+
+  // glitch: a cada 9–20 s, por menos de meio segundo
+  function glitch(r) {
+    document.body.classList.add("glitch");
+    if (r() < .2 && !dormindo()) falar(sorteia(["ISSO FOI VOCÊ?", "EU VI ISSO!", "NÃO FUI EU!", "QUE FOI ISSO?"], r));
+    setTimeout(() => document.body.classList.remove("glitch"), 450);
+  }
+
+  // ---------- aba ECONOMIA (/api/economia a cada 60 s, mesmo instante para todos; o Claudinho comenta com esses números) ----------
+  // PC/iPad: abas PAINEL | ECONOMIA na barra (#economia no endereço). iPhone deitado: 4ª tela do carrossel
+  let eco = null, ecoAntes = null, faixaEco = "1d", assinaturaEco = "";
+  try { faixaEco = ["1d", "1m", "1a"].includes(localStorage.getItem("eco-faixa")) ? localStorage.getItem("eco-faixa") : "1d"; } catch (e) {}
+  const COR_IBOV = "#d9772a", COR_SP = "#3d8fe6";  // par validado (dataviz): separa bem com e sem daltonismo no fundo escuro
+  const fmtN = (v, c) => nr(v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
+  const setaPct = (v) => v == null ? "—" : `${v > 0 ? "▲" : v < 0 ? "▼" : "■"} ${fmtN(Math.abs(v), 2)}%`;
+  const sinalPct = (v) => (v > 0 ? "+" : "") + fmtN(v, 2) + "%";
+  const classe = (v) => v > 0 ? "sobe" : v < 0 ? "desce" : "";
+  const p2 = (n) => String(n).padStart(2, "0");
+  const hhmm = (ts) => { if (!ts) return "—"; const d = new Date(ts * 1000); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+  const precoEco = (a) => (a.moeda ? `<small>${esc(a.moeda)}</small>` : "") + fmtN(a.preco, a.casas);
+  const ORDEM_ECO = ["usd", "eur", "btc", "ibov", "sp500", "nasdaq", "dow"];
+
+  function mostrarAba(naEco) {
+    raiz.classList.toggle("aba-eco", naEco);
+    document.querySelectorAll(".abas button").forEach((b) => b.setAttribute("aria-selected", String((b.dataset.aba === "eco") === naEco)));
+    if (window.encaixarTablet) requestAnimationFrame(window.encaixarTablet);
+  }
+  document.querySelectorAll(".abas button").forEach((b) => b.addEventListener("click", () => {
+    const naEco = b.dataset.aba === "eco";
+    history.replaceState(null, "", naEco ? "#economia" : location.pathname + location.search);
+    mostrarAba(naEco);
+  }));
+  addEventListener("hashchange", () => mostrarAba(location.hash === "#economia"));
+  mostrarAba(location.hash === "#economia");
+  // 1D / 1M / 1A: vale para os dois gráficos e fica guardado só neste aparelho
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".faixas-eco button");
+    if (!b) return;
+    faixaEco = b.dataset.f;
+    try { localStorage.setItem("eco-faixa", faixaEco); } catch (e) {}
+    desenharEco();
+  });
+
+  // linha pequena do dia no cartão (tracejado = fechamento anterior)
+  function miniEco(pts, ant) {
+    if (pts.length < 2) return `<svg viewBox="0 0 100 30"></svg>`;
+    const vs = pts.map((p) => p[1]).concat(ant ?? []), lo = Math.min(...vs), hi = Math.max(...vs), t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+    const y = (v) => (28 - (v - lo) / Math.max(hi - lo, 1e-9) * 26).toFixed(1);
+    return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">${ant != null ? `<line x1="0" x2="100" y1="${y(ant)}" y2="${y(ant)}"/>` : ""}`
+      + `<polyline points="${pts.map(([t, v]) => `${((t - t0) / Math.max(t1 - t0, 1) * 100).toFixed(1)},${y(v)}`).join(" ")}"/></svg>`;
+  }
+
+  // escala "redonda" do eixo Y
+  function marcas(lo, hi) {
+    const bruto = (hi - lo) / 5 || 1, p10 = 10 ** Math.floor(Math.log10(bruto)), passo = [1, 2, 2.5, 5, 10].map((m) => m * p10).find((s) => s >= bruto);
+    const l = [];
+    for (let v = Math.ceil(lo / passo) * passo; v <= hi + passo * 1e-6; v += passo) l.push(+v.toFixed(10));
+    return { l, casas: Math.max(0, -Math.floor(Math.log10(passo) + 1e-9)) };
+  }
+  // gráfico de linha com eixo, cruz e dica ao passar o mouse/dedo.
+  // series: [{nome, cor, pts: [[t, valor, bruto?]]}]; o: {fmt(v, casas), base (linha tracejada), area, dica(serie, ponto), fim (rótulo no fim da linha)}
+  function grafico(el, series, o) {
+    series = series.filter((s) => s.pts.length > 1);
+    if (!series.length) { el.innerHTML = `<div class="vazio">Aguardando dados.</div>`; el._g = null; return; }
+    const todos = series.flatMap((s) => s.pts), ts = todos.map((p) => p[0]), vs = todos.map((p) => p[1]).concat(o.base ?? []);
+    const t0 = Math.min(...ts), t1 = Math.max(...ts);
+    let lo = Math.min(...vs), hi = Math.max(...vs);
+    const folga = (hi - lo) * .08 || Math.abs(hi) * .01 || 1; lo -= folga; hi += folga;
+    const X = (t) => (t - t0) / Math.max(t1 - t0, 1) * 100, Y = (v) => 100 - (v - lo) / (hi - lo) * 100;
+    const mk = marcas(lo, hi);
+    const svg = mk.l.map((v) => `<line class="grade" x1="0" x2="100" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}"/>`).join("")
+      + (o.base != null ? `<line class="gr-base" x1="0" x2="100" y1="${Y(o.base).toFixed(2)}" y2="${Y(o.base).toFixed(2)}"/>` : "")
+      + series.map((s, i) => {
+        const pts = s.pts.map(([t, v]) => `${X(t).toFixed(2)},${Y(v).toFixed(2)}`).join(" ");
+        return (o.area && i === 0 ? `<polygon class="gr-area" points="${X(s.pts[0][0]).toFixed(2)},100 ${pts} ${X(s.pts[s.pts.length - 1][0]).toFixed(2)},100"/>` : "")
+          + `<polyline class="gr-linha" style="stroke:${s.cor}" points="${pts}"/>`;
+      }).join("");
+    // rótulos no fim das linhas (só com 2+ séries); se ficarem colados, o de baixo desce
+    let fins = "";
+    if (o.fim) {
+      const ys = series.map((s) => Y(s.pts[s.pts.length - 1][1]));
+      if (ys.length === 2 && Math.abs(ys[0] - ys[1]) < 11) { const m = ys[0] > ys[1] ? 0 : 1; ys[m] = ys[1 - m] + 11; }
+      fins = series.map((s, i) => `<span class="gr-fim" style="--cor:${s.cor};top:${Math.max(Math.min(ys[i], 96), 4).toFixed(1)}%">${esc(s.nome)}</span>`).join("");
+    }
+    const quando = (t) => { const d = new Date(t * 1000); return faixaEco === "1d" ? `${p2(d.getHours())}:${p2(d.getMinutes())}` : faixaEco === "1m" ? `${p2(d.getDate())}/${p2(d.getMonth() + 1)}` : `${MESES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`; };
+    const eixoX = [0, .25, .5, .75, 1].map((f) => `<span style="left:${f * 100}%">${quando(t0 + f * (t1 - t0))}</span>`).join("");
+    el.innerHTML = `<div class="gr-caixa${fins ? " com-fim" : ""}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg}</svg>`
+      + mk.l.map((v) => `<span class="gr-y" style="top:${Y(v).toFixed(2)}%">${o.fmt(v, mk.casas)}</span>`).join("") + fins
+      + `<i class="gr-cruz"></i>${series.map((s) => `<i class="gr-pt" style="--cor:${s.cor}"></i>`).join("")}<div class="gr-dica"></div></div><div class="gr-x">${eixoX}</div>`;
+    el._g = { series, t0, t1, X, Y, o };
+    if (!el.dataset.ouve) {
+      el.dataset.ouve = "1";
+      el.addEventListener("pointermove", passarGrafico);
+      el.addEventListener("pointerdown", passarGrafico);
+      el.addEventListener("pointerleave", () => el.classList.remove("ativo"));
+    }
+  }
+  function passarGrafico(ev) {
+    const el = ev.currentTarget, g = el._g, caixa = el.querySelector(".gr-caixa");
+    if (!g || !caixa) return;
+    const r = caixa.getBoundingClientRect(), f = Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1), t = g.t0 + f * (g.t1 - g.t0);
+    const achados = g.series.map((s) => s.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
+    const x = g.X(achados[0][0]);
+    caixa.querySelector(".gr-cruz").style.left = x + "%";
+    caixa.querySelectorAll(".gr-pt").forEach((pt, i) => { pt.style.left = g.X(achados[i][0]) + "%"; pt.style.top = g.Y(achados[i][1]) + "%"; });
+    const d = new Date(achados[0][0] * 1000), dica = caixa.querySelector(".gr-dica");
+    dica.innerHTML = `<div>${faixaEco === "1a" ? `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}` : `${p2(d.getDate())}/${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`}</div>`
+      + g.series.map((s, i) => `<div><i style="--cor:${s.cor}"></i>${esc(s.nome)}<b>${g.o.dica(s, achados[i])}</b></div>`).join("");
+    // a dica fica do lado oposto ao do cursor
+    dica.style.left = x > 55 ? "" : `calc(${x}% + 12px)`;
+    dica.style.right = x > 55 ? `calc(${100 - x}% + 12px)` : "";
+    el.classList.add("ativo");
+  }
+
+  function desenharEco() {
+    document.querySelectorAll(".faixas-eco").forEach((c) => {
+      const html = ["1d", "1m", "1a"].map((f) => `<button type="button" data-f="${f}" aria-pressed="${f === faixaEco}">${f.toUpperCase()}</button>`).join("");
+      if (c.innerHTML !== html) c.innerHTML = html;
+    });
+    if (!eco) return;
+    const A = eco.ativos || {}, S = eco.series || {}, usd = A.usd;
+    $("eco").classList.toggle("fora", !!eco.fora);
+    trocar("eco-fonte", eco.fora ? `<span class="aviso-eco">YAHOO FORA DO AR · ${hhmm(eco.sucesso)}</span>` : `YAHOO · ${hhmm(eco.sucesso)}`);
+    // cartões
+    trocar("cotas", ORDEM_ECO.filter((k) => A[k]).map((k) => {
+      const a = A[k], extra = k === "btc" && usd ? `≈ R$ ${fmtN(a.preco * usd.preco / 1000, 0)} MIL` : `ANTERIOR ${fmtN(a.ant, a.casas)}`;
+      return `<div class="p cota ${a.var < 0 ? "baixa" : ""}"><div class="k"><b>${esc(a.nome)}</b><span class="${classe(a.var)}">${setaPct(a.var)}</span></div>`
+        + `<div class="v">${precoEco(a)}</div>${miniEco((S[k] || {})["1d"] || [], a.ant)}<div class="t">${extra} · ${hhmm(a.hora)}</div></div>`;
+    }).join(""));
+    // gráficos (só redesenha se mudou o dado ou a faixa, para não piscar a dica)
+    const ass = JSON.stringify([faixaEco, (S.usd || {})[faixaEco], (S.ibov || {})[faixaEco], (S.sp500 || {})[faixaEco], usd && usd.ant]);
+    if (ass !== assinaturaEco) {
+      assinaturaEco = ass;
+      const pd = (S.usd || {})[faixaEco] || [];
+      if (usd && pd.length) {
+        const vs = pd.map((p) => p[1]), v = faixaEco === "1d" ? usd.var : (vs[vs.length - 1] / vs[0] - 1) * 100;
+        trocar("gd-topo", `<b><small>R$</small>${fmtN(vs[vs.length - 1], 3)}</b><span class="${classe(v)}">${setaPct(v)} ${faixaEco === "1d" ? "HOJE" : faixaEco === "1m" ? "EM 1 MÊS" : "EM 1 ANO"}</span>`
+          + `<span>MÍN <em>${fmtN(Math.min(...vs), 3)}</em></span><span>MÁX <em>${fmtN(Math.max(...vs), 3)}</em></span>`);
+      }
+      grafico($("g-dolar"), [{ nome: "DÓLAR", cor: "var(--verde)", pts: pd }], {
+        area: true, base: faixaEco === "1d" && usd ? usd.ant : null,
+        fmt: (v, c) => fmtN(v, Math.max(c, 2)), dica: (s, p) => "R$ " + fmtN(p[1], 4) });
+      // bolsas em % (no dia, sobre o fechamento anterior; em 1M/1A, sobre o primeiro ponto): uma escala só para as duas
+      const emPct = (k) => {
+        const pts = (S[k] || {})[faixaEco] || [], base = faixaEco === "1d" && A[k] ? A[k].ant : (pts[0] || [])[1];
+        return base ? pts.map(([t, v]) => [t, (v / base - 1) * 100, v]) : [];
+      };
+      const bolsas = [{ nome: "IBOVESPA", cor: COR_IBOV, pts: emPct("ibov") }, { nome: "S&P 500", cor: COR_SP, pts: emPct("sp500") }];
+      trocar("gb-topo", bolsas.filter((s) => s.pts.length).map((s) => { const v = s.pts[s.pts.length - 1][1]; return `<span class="leg" style="--cor:${s.cor}"><i></i>${esc(s.nome)} <b class="${classe(v)}">${setaPct(v)}</b></span>`; }).join("")
+        + `<span>${faixaEco === "1d" ? "HOJE" : faixaEco === "1m" ? "EM 1 MÊS" : "EM 1 ANO"}</span>`);
+      grafico($("g-bolsas"), bolsas, { base: 0, fim: true, fmt: (v, c) => (v > 0 ? "+" : "") + fmtN(v, Math.min(c, 2)) + "%", dica: (s, p) => `${sinalPct(p[1])} · ${fmtN(p[2], 0)}` });
+    }
+    // juros e inflação
+    const ind = eco.indicadores || {}, mesAno = (d) => { const [, m, a] = String(d || "").split("/"); return m ? `${MESES[+m - 1]}/${a.slice(2)}` : ""; };
+    trocar("ind", [["SELIC", "selic", (x) => `META · ${x.data.slice(0, 5)}`], ["CDI", "cdi", (x) => `AO ANO · ${x.data.slice(0, 5)}`],
+      ["IPCA", "ipca", (x) => `12 MESES · ${mesAno(x.data)}`], ["JURO REAL", "real", () => "SELIC − IPCA"]]
+      .map(([nome, k, info]) => ind[k] ? `<div><span>${nome}</span><b>${fmtN(ind[k].valor, 2)}<small>%</small></b><em>${esc(info(ind[k]))}</em></div>` : `<div><span>${nome}</span><b>—</b><em>&nbsp;</em></div>`).join(""));
+    // pregões
+    const pg = eco.pregoes || {}, s = agora() / 1000;
+    const dur = (seg) => { const m = Math.max(1, Math.round(seg / 60)); return m >= 60 ? `${Math.floor(m / 60)}H ${p2(m % 60)}` : `${m} MIN`; };
+    trocar("pregoes", [["B3", "b3", "SÃO PAULO"], ["NYSE", "nyse", "NOVA YORK"]].map(([nome, k, onde]) => {
+      const p = pg[k];
+      if (!p) return `<div class="pg"><b>${nome}</b><span class="selo">—</span></div>`;
+      const mesmoDia = new Date(p.abre * 1000).toDateString() === new Date().toDateString();
+      const txt = p.aberto ? `FECHA EM ${dur(p.fecha - s)}` : p.abre > s ? (mesmoDia ? `ABRE EM ${dur(p.abre - s)}` : `ABRE ${DIAS[new Date(p.abre * 1000).getDay()].slice(0, 3)} ${hhmm(p.abre)}`) : `ENCERRADO ÀS ${hhmm(p.fecha)}`;
+      return `<div class="pg"><b>${nome}</b><span class="selo ${p.aberto ? "aberto" : ""}">${p.aberto ? "ABERTO" : "FECHADO"}</span><em>${txt}</em><small>${hhmm(p.abre)}–${hhmm(p.fecha)} · ${onde}</small></div>`;
+    }).join(""));
+    // variação do dia, do maior para o menor (barra divergente a partir do meio)
+    const lista = ORDEM_ECO.filter((k) => A[k] && A[k].var != null).map((k) => A[k]).sort((a, b) => b.var - a.var);
+    const maxV = Math.max(2, ...lista.map((a) => Math.abs(a.var)));
+    trocar("ranking", lista.map((a) => {
+      const w = Math.abs(a.var) / maxV * 50;
+      return `<div class="rk"><span>${esc(a.nome)}</span><s><i style="--cor:${a.var < 0 ? "var(--vermelho)" : "var(--verde)"};${a.var < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(1)}%"></i></s><em class="${classe(a.var)}">${sinalPct(a.var)}</em></div>`;
+    }).join(""));
+    if (window.encaixarTablet && raiz.classList.contains("aba-eco")) requestAnimationFrame(window.encaixarTablet);
+  }
+
+  async function atualizarEco() {
+    try {
+      const r = await fetch("/api/economia", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      eco = await r.json();
+      desenharEco();
+      reagirEco(eco);
+    } catch (e) {}
+  }
+
+  // Claudinho e a economia: falas com os números (todas as skins) + a personalidade de cada skin
+  function frasesEco() {
+    if (!eco || eco.fora || !eco.ativos) return [];
+    const A = eco.ativos, ind = eco.indicadores || {}, pg = eco.pregoes || {}, en = dados.energia, l = [];
+    const u = A.usd, eu = A.eur, bt = A.btc, b = A.ibov, s = A.sp500, nq = A.nasdaq;
+    if (u) {
+      l.push(`DÓLAR A R$ ${fmtN(u.preco, 2)}. O XEON FICOU ${u.var > 0 ? "MAIS LONGE" : "MAIS PERTO"}`, `DÓLAR ${setaPct(u.var)} HOJE. EU SÓ ACEITO PIX`);
+      if (u.var >= .5) l.push(`DÓLAR ${sinalPct(u.var)}. A RAM IMPORTADA CHORA`, "DÓLAR SUBINDO MAIS QUE MINHA CPU");
+      if (u.var <= -.5) l.push(`DÓLAR ${sinalPct(u.var)}! CORRE PRO ALIEXPRESS`, "DÓLAR CAINDO: HORA DO XEON!");
+      if (en && en.mes) l.push(`LUZ DO MÊS: ${reais(en.mes.custo)} = US$ ${fmtN(en.mes.custo / u.preco, 2)}`);
+      if (en && en.mes && bt) l.push(`LUZ DO MÊS = ${Math.round(en.mes.custo / (bt.preco * u.preco) * 1e8).toLocaleString("pt-BR")} SATOSHIS`);
+    }
+    if (eu) l.push(`EURO A R$ ${fmtN(eu.preco, 2)}. EUROTRIP SÓ PELO STREET VIEW`);
+    if (b) {
+      l.push(b.var >= 0 ? `IBOVESPA ${sinalPct(b.var)}. HOJE TEM PICANHA` : `IBOVESPA ${sinalPct(b.var)}. VOLTA PRO MIOJO`, `IBOV EM ${fmtN(b.preco, 0)} PONTOS. MEU UPTIME TEM MAIS`);
+      if (b.var >= 1.5) l.push("BOLSA VOANDO! CADÊ MEU HOME BROKER?");
+      if (b.var <= -1.5) l.push("BOLSA DERRETENDO MAIS QUE SSD NO VERÃO");
+    }
+    if (s) l.push(s.var >= 0 ? `S&P 500 ${sinalPct(s.var)}. TIO SAM SORRINDO` : `S&P 500 ${sinalPct(s.var)}. WALL STREET CHORANDO EM INGLÊS`);
+    if (nq && nq.var >= 1) l.push(`NASDAQ ${sinalPct(nq.var)}: AS BIG TECHS TÃO FELIZES`);
+    if (b && s) l.push(b.var > s.var ? "HOJE A B3 GANHA DE WALL STREET" : "HOJE WALL STREET GANHA. 7 A 1 DE NOVO?");
+    if (bt) {
+      l.push(`BITCOIN A US$ ${fmtN(bt.preco / 1000, 1)} MIL. MINERAR NO IMAC? NEM SONHANDO`);
+      if (Math.abs(bt.var) >= 3) l.push(`BITCOIN ${sinalPct(bt.var)} HOJE. VOLATILIDADE É MEU CARDIO`);
+    }
+    if (ind.selic) l.push(`SELIC A ${fmtN(ind.selic.valor, 2)}%. RENDE MAIS QUE O ASF`);
+    if (ind.ipca) l.push(`IPCA DE ${fmtN(ind.ipca.valor, 2)}% EM 12 MESES. O CAFÉ SENTIU`);
+    if (ind.cdi) l.push("100% DO CDI E 0% DE FÉRIAS");
+    if (ind.real) l.push(`JURO REAL DE ${fmtN(ind.real.valor, 1)}%. O AGIOTA TÁ BEM`);
+    if (pg.b3) l.push(pg.b3.aberto ? "PREGÃO ABERTO: COMPRA! VENDE! SEI LÁ" : "B3 FECHADA. O MERCADO TAMBÉM DORME");
+    // pimenta e humor negro (liberados pelo usuário em 23/10)
+    l.push("A BOLSA CAIU, MAS A MINHA TÁ FIRME", "COMPRA NA BAIXA, GOZA NA ALTA... DIGO, LUCRA", "INVESTIDOR DE LONGO PRAZO AGUENTA TUDO",
+      "GOSTO DE ALTA VOLATILIDADE. NA CARTEIRA, SAFADO", "STOP LOSS É EUTANÁSIA DE AÇÃO", "CIRCUIT BREAKER: A BOLSA PEDINDO PRA DESLIGAR OS APARELHOS",
+      "MINHA CARTEIRA MORREU EM 2008. NINGUÉM FOI AO VELÓRIO", "DAY TRADE: CASSINO COM GRÁFICO");
+    return l.concat(frasesEcoSkin(cl.dataset.skin, A, ind));
+  }
+  // personalidades: cada skin vê o mercado do seu jeito
+  function frasesEcoSkin(skin, A, ind) {
+    const u = A.usd || {}, b = A.ibov || {}, bt = A.btc || {}, dol = u.preco ? `R$ ${fmtN(u.preco, 2)}` : "CARO", ib = sinalPct(b.var ?? 0);
+    const l = {
+      hacker: ["INVADI A B3... BRINCADEIRA, É SÓ O YAHOO", "MEU PORTFÓLIO É 100% SHITCOIN", `SUDO DÓLAR=1. PERMISSION DENIED`, "SQL INJECTION NO TESOURO DIRETO? NEM TENTEI"],
+      astronauta: ["BITCOIN TO THE MOON? TÔ AQUI, NÃO VI NADA", `DÓLAR A ${dol}: EM ÓRBITA`, "HOUSTON, A BOLSA TEM UM PROBLEMA"],
+      chef: ["RECEITA: COMPRA NA BAIXA, SERVE NA ALTA", "A INFLAÇÃO COMEU MEU TOMATE", `IBOV ${ib}: PONTO OU MAL PASSADO?`],
+      pirata: [`ARRR, O DÓLAR A ${dol} SAQUEOU MEU BAÚ`, "MEU TESOURO É EM DOBRÕES, NÃO EM REAL", "QUEM ENTERROU O TESOURO DIRETO?"],
+      cowboy: ["LAÇANDO O DÓLAR ANTES QUE ELE FUJA", "TOURO OU URSO? EU MONTO OS DOIS", `IBOV ${ib}: SEGURA O PEÃO!`],
+      mago: ["PREVEJO O DÓLAR AMANHÃ... NÃO, NINGUÉM PREVÊ", "FEITIÇO PRA SELIC CAIR: EM ANDAMENTO", "TRANSFORMO REAL EM DÓLAR. AO CONTRÁRIO NÃO"],
+      dj: ["ESSE GRÁFICO TÁ IGUAL ONDA DE SOM", "SOBE O VOLUME... DO PREGÃO!", `IBOV ${ib}: DROP DO BEAT`],
+      rei: ["DECRETO REAL: DÓLAR A R$ 1", "O TESOURO REAL É O TESOURO DIRETO", `IMPOSTO? SÓ EU COBRO. A SELIC ${ind.selic ? fmtN(ind.selic.valor, 2) + "%" : ""} TAMBÉM`],
+      ninja: ["ENTRO NA AÇÃO E SAIO SEM RASTRO", "STOP LOSS SILENCIOSO", "O DÓLAR NEM VIU QUANDO EU VENDI"],
+      mib: [`O DÓLAR A ${dol} NUNCA EXISTIU`, "VOCÊ NÃO VIU O PREJUÍZO DE ONTEM", "TEM ALIEN COMPRANDO BITCOIN"],
+      mj: ["BEAT IT, INFLAÇÃO!", "SMOOTH CRIMINAL É O SPREAD DO BANCO", `IBOV ${ib}. HEE-HEE!`],
+      ryu: ["HADOUKEN NO DÓLAR!", "K.O. NA INFLAÇÃO!", `ROUND 2: IBOV ${ib}`],
+      juice: ["ROBBERY É O IOF DO CARTÃO", "LUCID DREAMS: DÓLAR A R$ 3", "ALL GIRLS ARE THE SAME, ALL STOCKS TOO"],
+      senna: [b.var >= 0 ? "IBOV NA POLE POSITION!" : "IBOV FOI PRO BOX", `DÓLAR A ${dol}: ULTRAPASSOU NA CURVA`, "BANDEIRA VERDE NA B3!"],
+      prateado: [`Ê-Ô, O DÓLAR TÁ ${dol}!`, "PAPAI FUGIU... PRA MIAMI NÃO DÁ, DÓLAR CARO", "MONEY, MONEY, MONEY... ISSO É ABBA, MAS SERVE", "ANOTHER ONE BITES THE DUST: MINHA CARTEIRA"],
+      alerta: ["INCÊNDIO NA BOLSA TAMBÉM?", "CHAMEM OS BOMBEIROS DA B3"],
+      backup: ["BACKUP DA CARTEIRA: TUDO EM CDB", "SALVANDO O PATRIMÔNIO... 0%"],
+      halloween: ["GRÁFICO VERMELHO DÁ MEDO", "O FANTASMA DE 2008 VOLTOU"], natal: ["PRESENTE: DÓLAR CAINDO", "O PAPAI NOEL TAMBÉM PAGA IOF"],
+      anonovo: ["META: INVESTIR MAIS QUE GASTAR", "PROMESSA: NÃO FAZER DAY TRADE"], junina: ["QUADRILHA? SÓ NO MERCADO", "PESCARIA DE AÇÃO BARATA"] }[skin] || [];
+    if (skin === "astronauta" && bt.var > 0) l.push(`BITCOIN ${sinalPct(bt.var)}: DECOLANDO`);
+    return l;
+  }
+  // reações na hora: pregão abriu/fechou, dólar passou de ±1%, Ibovespa de ±1,5%, bitcoin de ±5% (todos veem juntos: mesmo dado, mesmo instante)
+  const FALA_ALTA = { senna: "BANDEIRA VERDE NA B3!", prateado: "WE ARE THE CHAMPIONS!", ryu: "PERFECT! BOLSA VOANDO", mj: "HEE-HEE! A BOLSA SUBIU", rei: "SALVE O IBOVESPA!" };
+  function reagirEco(e) {
+    const A = e.ativos || {}, pg = e.pregoes || {}, nivel = (a, lim) => !a || a.var == null ? 0 : a.var >= lim ? 1 : a.var <= -lim ? -1 : 0;
+    const n = { b3: !!(pg.b3 || {}).aberto, nyse: !!(pg.nyse || {}).aberto, usd: nivel(A.usd, 1), ibov: nivel(A.ibov, 1.5), btc: nivel(A.btc, 5) };
+    const antes = ecoAntes;
+    ecoAntes = n;
+    if (!antes || e.fora || dormindo()) return;
+    const diz = (txt, gesto) => { if (gesto) acao(gesto, true); setTimeout(() => falar(txt), 60); };
+    if (!antes.b3 && n.b3) return diz("PLIM! PREGÃO ABERTO NA B3", "pulo");
+    if (antes.b3 && !n.b3 && A.ibov) return diz(`B3 FECHOU: IBOV ${setaPct(A.ibov.var)}`);
+    if (!antes.nyse && n.nyse) return diz("DING DING! WALL STREET ABRIU", "pulo");
+    if (n.usd && n.usd !== antes.usd) return n.usd > 0 ? diz(`DÓLAR ${sinalPct(A.usd.var)}... CHORANDO EM REAL`, "vira") : festaEco(`DÓLAR ${sinalPct(A.usd.var)}! O XEON TÁ PERTO`);
+    if (n.ibov && n.ibov !== antes.ibov) return n.ibov > 0 ? festaEco(FALA_ALTA[cl.dataset.skin] || `IBOV ${sinalPct(A.ibov.var)}! BOLSA VOANDO`) : diz(`IBOV ${sinalPct(A.ibov.var)}. SOCORRO`, "vira");
+    if (n.btc && n.btc !== antes.btc) return diz(`BITCOIN ${sinalPct(A.btc.var)}! ${n.btc > 0 ? "TO THE MOON" : "HODL, HODL"}`, "pulo");
+  }
+  function festaEco(txt) { cl.classList.add("festa"); acao("pulo", true); setTimeout(() => falar(txt), 60); setTimeout(() => cl.classList.remove("festa"), 3000); }
+  desenharEco();
+
+  // início: acerta o relógio e pega a skin do dia antes de tudo, depois cada coisa no seu ritmo
+  (async () => {
+    await sincronizar();
+    atualizar(); atualizarEco();
+    noRitmo("dados", 30000, 0, atualizar);
+    noRitmo("economia", 60000, 0, atualizarEco, 4000);
+    noRitmo("gracinha", 21000, 9000, gracinha);
+    noRitmo("fala", 50000, 0, falaDaVez, 7000);
+    if (!calmo) noRitmo("glitch", 14500, 5500, glitch);
+    // MIB: apaga a memória de todo mundo junto, a cada 2–5 min (não de noite)
+    noRitmo("flash", 210000, 90000, (r) => { if (cl.dataset.skin === "mib" && !dormindo()) acao("flash", true, r); });
+    if (new URLSearchParams(location.search).has("flash")) setTimeout(() => acao("flash", true), 3000);  // ?flash testa na hora
+    setInterval(sincronizar, 3000);
+  })();
+})();
+</script>
+</body>
+</html>

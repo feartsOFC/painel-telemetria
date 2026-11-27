@@ -1,0 +1,5 @@
+# Avisos do host na faixa LOG do painel (homepage.home); ver /usr/local/bin/homelab-painel-avisos.sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/2 * * * * root /usr/local/bin/homelab-painel-avisos.sh
+# Dados que ficam dentro de outros CTs (Kuma 30 dias, Speedtest 24 h, Lucky, ASF) → quadros do painel; ver /usr/local/bin/homelab-painel-extras.py
+*/2 * * * * root /usr/local/bin/homelab-painel-extras.py
