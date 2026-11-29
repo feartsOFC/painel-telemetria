@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Telemetria · exemplo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="telemetria.css">
+<style>
+  /* só o layout desta página de exemplo; a estética toda está em telemetria.css */
+  .estado { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-content: space-between; }
+  .estado .rot, .estado .nota { grid-column: 1 / -1; }
+  .medidores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .medidores .rot, .medidores .linha-info { grid-column: 1 / -1; }
+  .numeros { display: flex; gap: 20px; }
+  .numeros > div { display: grid; gap: 3px; }
+</style>
+</head>
+<body>
+<main class="hud">
+
+  <header class="p barra">
+    <h1>HOMELAB</h1><span class="sub">// TELEMETRIA</span>
+    <span class="info">SÃO PAULO · <b>24°</b> 18–27° · NUBLADO</span>
+    <div class="abas" role="tablist"><button role="tab" aria-selected="true">PAINEL</button><button role="tab" aria-selected="false">ECONOMIA</button></div>
+    <div class="direita">
+      <label class="busca"><span>›</span><input placeholder="BUSCAR SERVIÇO"></label>
+      <span class="relogio" id="relogio">14:32<small>:07</small></span>
+    </div>
+  </header>
+
+  <section class="linha-quadros" style="--cols: 3">
+    <div class="p estado chega" style="--i: 0">
+      <div class="rot"><b>ESTADO GERAL</b><span>12 SERVIÇOS</span></div>
+      <h2 class="estado-titulo">TUDO<em>NO AR<span class="cursor"></span></em></h2>
+      <div class="radar"><i style="left: 28%; top: 36%"></i><i style="left: 62%; top: 24%; animation-delay: .8s"></i><i style="left: 70%; top: 66%; animation-delay: 1.6s"></i><i style="left: 38%; top: 72%; animation-delay: 2.4s"></i></div>
+      <p class="nota">Último backup <b>hoje 02:30</b> · próximo em 11 h</p>
+    </div>
+
+    <div class="p medidores chega" style="--i: 1">
+      <div class="rot"><b>HOST</b><span>4 NÚCLEOS · 16 GB</span></div>
+      <div class="anel" style="--v: 23"><div class="roda"><svg viewBox="0 0 36 36"><circle class="fundo" cx="18" cy="18" r="15.9"/><circle class="valor" cx="18" cy="18" r="15.9"/><circle class="cortes" cx="18" cy="18" r="15.9"/></svg><div class="meio"><b>23<small>%</small></b></div></div><span>CPU</span></div>
+      <div class="anel" style="--v: 61"><div class="roda"><svg viewBox="0 0 36 36"><circle class="fundo" cx="18" cy="18" r="15.9"/><circle class="valor" cx="18" cy="18" r="15.9"/><circle class="cortes" cx="18" cy="18" r="15.9"/></svg><div class="meio"><b>61<small>%</small></b></div></div><span>RAM</span></div>
+      <div class="anel alto" style="--v: 88"><div class="roda"><svg viewBox="0 0 36 36"><circle class="fundo" cx="18" cy="18" r="15.9"/><circle class="valor" cx="18" cy="18" r="15.9"/><circle class="cortes" cx="18" cy="18" r="15.9"/></svg><div class="meio"><b>88<small>%</small></b></div></div><span>DISCO</span></div>
+      <div class="anel" style="--v: 41"><div class="roda"><svg viewBox="0 0 36 36"><circle class="fundo" cx="18" cy="18" r="15.9"/><circle class="valor" cx="18" cy="18" r="15.9"/><circle class="cortes" cx="18" cy="18" r="15.9"/></svg><div class="meio"><b>41<small>°</small></b></div></div><span>TEMP</span></div>
+      <div class="linha-info"><span>UPTIME</span><b>12<small>D</small>07<small>H</small>44<small>M</small></b></div>
+      <div class="linha-info" style="margin-top: 4px"><span>ENERGIA</span><b>21<small>W</small></b></div>
+    </div>
+
+    <div class="p chega" style="--i: 2">
+      <div class="rot"><b>INTERNET</b><span>ÚLTIMAS 24 H</span></div>
+      <div class="numeros">
+        <div><span class="num">612<small>MB/S</small></span><span class="leg">DOWNLOAD</span></div>
+        <div><span class="num">305<small>MB/S</small></span><span class="leg">UPLOAD</span></div>
+        <div><span class="num">8<small>MS</small></span><span class="leg">PING</span></div>
+      </div>
+      <svg class="faisca" viewBox="0 0 100 40" preserveAspectRatio="none">
+        <line class="base" x1="0" y1="20" x2="100" y2="20"/>
+        <polygon class="area" points="0,40 0,18 10,14 20,16 30,10 40,12 50,22 60,15 70,9 80,11 90,8 100,10 100,40"/>
+        <polyline class="traco" points="0,18 10,14 20,16 30,10 40,12 50,22 60,15 70,9 80,11 90,8 100,10"/>
+      </svg>
+      <div class="eixo"><span>ONTEM 14H</span><span>20H</span><span>02H</span><span>08H</span><span>AGORA</span></div>
+    </div>
+  </section>
+
+  <section class="linha-quadros" style="--cols: 3">
+    <div class="p sem-pad chega" style="--i: 3">
+      <div class="rot"><b>SERVIÇOS</b><span>11/12 NO AR</span></div>
+      <a class="svc" href="#"><i class="pt"></i><span class="n">Jellyfin<small>CT206 · mídia</small></span><span class="num"><b>14</b>MS</span><span class="seta">→</span></a>
+      <a class="svc" href="#"><i class="pt" style="--d: .4s"></i><span class="n">Pi-hole<small>CT203 · dns</small></span><span class="num"><b>3</b>MS</span><span class="seta">→</span></a>
+      <a class="svc bk" href="#"><i class="pt"></i><span class="n">Nextcloud<small>CT211 · backup em andamento</small></span><span class="num">BACKUP</span><span class="seta">→</span></a>
+      <a class="svc off" href="#"><i class="pt"></i><span class="n">Grafana<small>CT205 · sem resposta há 4 min</small></span><span class="num">FORA</span><span class="seta">→</span></a>
+      <a class="svc" href="#"><i class="pt" style="--d: .8s"></i><span class="n">Home Assistant<small>VM103 · automação</small></span><span class="num"><b>22</b>MS</span><span class="seta">→</span></a>
+    </div>
+
+    <div class="p chega" style="--i: 4">
+      <div class="rot"><b>DISCOS</b><span>3 STORAGES</span></div>
+      <div class="item"><b>local-lvm</b><em><strong>412</strong> / 900 GB · 34°</em><span class="barrinha"><i style="width: 46%"></i></span></div>
+      <div class="item medio"><b>ssd-rápido</b><em><strong>19</strong> / 26 GB · 38°</em><span class="barrinha"><i style="width: 73%"></i></span></div>
+      <div class="item cheio"><b>backup</b><em><strong>1,8</strong> / 2 TB · 41°</em><span class="barrinha"><i style="width: 91%"></i></span></div>
+      <div class="mini" style="margin-top: 6px"><div class="k"><span>ÚLTIMAS 40 CHECAGENS</span><span class="ok">39 OK</span></div>
+        <div class="trilha" id="trilha"></div></div>
+    </div>
+
+    <div class="p chega" style="--i: 5">
+      <div class="rot atencao"><b>LOG</b><span><span class="vivo-ponto"></span>AO VIVO</span></div>
+      <div class="log">
+        <div><span>14:31</span><b>backup do CT206 terminou (2,1 GB)</b></div>
+        <div class="aviso"><span>14:12</span><b>disco backup acima de 90%</b></div>
+        <div class="erro"><span>14:08</span><b>Grafana não respondeu (3 tentativas)</b></div>
+        <div><span>13:50</span><b>atualização do Jellyfin aplicada</b></div>
+        <div><span>13:02</span><b>speedtest: 612 / 305 Mb/s</b></div>
+      </div>
+      <div class="mini" style="margin-top: 10px"><div class="k"><span>SELOS E CHIPS</span></div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
+          <span class="selo ok">NO AR</span><span class="selo aviso vivo">TENTANDO</span><span class="selo ruim">PARADO</span>
+          <span class="chip">L1</span><span class="chip">L2</span><span class="chip mal">L3</span>
+          <button class="bt ativo">7D</button><button class="bt">30D</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script>
+  // relógio e trilha de exemplo (só para a página de demonstração)
+  const r = document.getElementById("relogio");
+  const p = n => String(n).padStart(2, "0");
+  setInterval(() => { const d = new Date(); r.innerHTML = `${p(d.getHours())}:${p(d.getMinutes())}<small>:${p(d.getSeconds())}</small>`; }, 1000);
+  document.getElementById("trilha").innerHTML = Array.from({ length: 40 }, (_, i) => `<i class="${i === 27 ? "erro" : i === 12 ? "aviso" : "ok"}"></i>`).join("");
+</script>
+</body>
+</html>

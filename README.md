@@ -15,6 +15,9 @@ para o Scriptable.
 - **Cada coleta roda no seu ritmo** em segundo plano e guarda o último dado bom. Se uma fonte cai, só aquele
   quadro fica velho.
 
+> **Só quer o visual?** A pasta [`estetica/`](estetica/) tem o CSS do estilo telemetria separado, com uma página de
+> exemplo e o guia de cores, fontes e componentes.
+
 ## Quadros
 
 | Quadro | De onde vem |
@@ -53,6 +56,7 @@ app/www/index.html    a página inteira (HTML + CSS + JS num arquivo)
 app/www/widget.js     widget do iPhone (Scriptable)
 host/                 scripts do host que alimentam o painel + o cron
 docker-compose.yml    python:3.13-alpine com ./app montado (sem build)
+estetica/             kit visual: telemetria.css + exemplo.html + guia (para copiar o estilo)
 sincronizar.sh        traz para cá a versão em produção (CT207 + host); só lê
 ```
 
