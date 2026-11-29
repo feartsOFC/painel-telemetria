@@ -84,3 +84,5 @@ Veja [docs/INSTALAR.md](docs/INSTALAR.md). Resumo: `cp .env.example .env`, ajust
 
 ---
 Projetado e operado por feartsOFC. O Claude Code ajudou na investigação e na manutenção.
+
+Histórico de versões: [CHANGELOG.md](CHANGELOG.md).
