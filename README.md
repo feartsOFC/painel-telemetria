@@ -24,6 +24,11 @@ para o Scriptable.
 > **Só quer o visual?** A pasta [`estetica/`](estetica/) tem o CSS do estilo telemetria separado, com uma página de
 > exemplo e o guia de cores, fontes e componentes.
 
+> **E o bonequinho?** É o Claudinho: 15 skins, roupas de clima e de data, gracinhas e falas com os números do
+> painel, sincronizado entre todos os aparelhos. Guia em [`docs/CLAUDINHO.md`](docs/CLAUDINHO.md).
+>
+> ![Claudinho](docs/img/claudinho.gif)
+
 ## Quadros
 
 | Quadro | De onde vem |
@@ -38,7 +43,7 @@ para o Scriptable.
 | ASF / ORACLE ARM | contas do ArchiSteamFarm e jogos grátis; o caçador de VM ARM da Oracle |
 | NOTÍCIAS / LOG | RSS (Tecnoblog, G1 SP); log do Proxmox, dos avisos do host e da mídia (24 h) |
 | Aba ECONOMIA | cotações e gráficos (Yahoo Finance), pregões, juros e inflação (BCB) |
-| Claudinho | o mascote no canto da tela; o clique vale para todos que estão com o painel aberto |
+| Claudinho | o mascote no canto da tela; o clique vale para todos que estão com o painel aberto — [guia completo](docs/CLAUDINHO.md) |
 
 ## Como roda
 
@@ -63,6 +68,7 @@ app/www/widget.js     widget do iPhone (Scriptable)
 host/                 scripts do host que alimentam o painel + o cron
 docker-compose.yml    python:3.13-alpine com ./app montado (sem build)
 estetica/             kit visual: telemetria.css + exemplo.html + guia (para copiar o estilo)
+claudinho/            o mascote num arquivo só, para usar em outras páginas (docs/CLAUDINHO.md)
 sincronizar.sh        traz para cá a versão em produção (CT207 + host); só lê
 ```
 
