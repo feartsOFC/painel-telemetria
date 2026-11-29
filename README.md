@@ -8,6 +8,12 @@ para o Scriptable.
 
 ![Painel no desktop](docs/img/painel-desktop.png)
 
+| Aba Economia | iPhone deitado: estado, host e São Paulo |
+|---|---|
+| ![Aba Economia](docs/img/painel-economia.png) | ![Tela 1](docs/img/iphone-tela-1.png) |
+| **Tela 2: serviços** | **Tela 3: chave, discos, internet, FURIA** |
+| ![Tela 2](docs/img/iphone-tela-2.png) | ![Tela 3](docs/img/iphone-tela-3.png) |
+
 - **Estilo "telemetria"**: grafite com grade, JetBrains Mono, títulos em Archivo condensada, cantos em colchete,
   verde = no ar, vermelho = alerta, amarelo = em andamento.
 - **Nada de credencial no navegador**: o servidor busca tudo (Proxmox, Pi-hole, Jellyfin, qBit…) com as chaves do
