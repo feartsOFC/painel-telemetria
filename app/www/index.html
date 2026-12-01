@@ -121,9 +121,9 @@ a:focus-visible, input:focus-visible { outline: 1px solid var(--verde); outline-
               linear-gradient(var(--linha), var(--linha)) center / 1px 100% no-repeat, linear-gradient(var(--linha), var(--linha)) center / 100% 1px no-repeat; }
 .radar::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 290deg, rgba(74,246,38,.35) 359deg, rgba(74,246,38,.8) 360deg); animation: gira 3.2s linear infinite; }
 .radar.alerta::before { background: conic-gradient(from 0deg, transparent 0 290deg, rgba(255,42,42,.4) 359deg, rgba(255,42,42,.85) 360deg); }
-.radar i.bk { background: var(--amarelo); width: 6px; height: 6px; }
-.radar i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--verde); animation: pisca 3.2s infinite; }
-.radar i.off { background: var(--vermelho); width: 7px; height: 7px; animation-duration: 1s; }
+.radar i.bk { background: var(--amarelo); color: var(--amarelo); width: 6px; height: 6px; }
+.radar i { color: var(--verde); position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--verde); animation: eco-radar 3.2s linear infinite; }
+.radar i.off { background: var(--vermelho); width: 7px; height: 7px; animation: pisca 1s steps(1) infinite; }
 
 .medidores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: start; }
 .medidores .rot { grid-column: 1 / -1; margin-bottom: 4px; }
@@ -449,7 +449,6 @@ a:focus-visible, input:focus-visible { outline: 1px solid var(--verde); outline-
 .glitch .estado h2::before, .glitch .estado h2::after { content: attr(data-t); position: absolute; inset: 0; white-space: pre-line; pointer-events: none; }
 .glitch .estado h2::before { color: var(--vermelho); clip-path: inset(18% 0 58% 0); transform: translate(-5px, 0); animation: fatia1 .42s steps(3) both; }
 .glitch .estado h2::after { color: #2ef2ff; clip-path: inset(62% 0 12% 0); transform: translate(5px, 0); animation: fatia2 .42s steps(3) both; mix-blend-mode: screen; }
-.glitch .hud { animation: chacoalha .3s steps(2) both; }
 .ruido { position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: 0; background: linear-gradient(transparent 0 40%, rgba(255,255,255,.06) 40% 41%, transparent 41% 72%, rgba(74,246,38,.08) 72% 73.5%, transparent 73.5%); }
 .glitch .ruido { animation: pisca-ruido .4s steps(3) both; }
 
@@ -721,16 +720,17 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
 .sem-sinal .barra .sub::after { content: " · SEM SINAL DO SERVIDOR"; animation: pisca 1s steps(1) infinite; }
 
 .liga { animation: liga .6s var(--curva) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.pronto .liga { animation: none; }
 @keyframes liga { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
 @keyframes pisca { 50% { opacity: 0; } }
 @keyframes gira { to { transform: rotate(360deg); } }
+@keyframes eco-radar { 0% { opacity: 1; transform: scale(1.5); box-shadow: 0 0 6px 1px currentColor; } 12% { transform: none; } 45% { opacity: .4; box-shadow: none; } 100% { opacity: .25; } }
 @keyframes farol { 0% { box-shadow: 0 0 0 0 rgba(74,246,38,.55); } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
 @keyframes rola { to { transform: translateX(-50%); } }
 @keyframes tick { 0% { color: var(--verde); transform: translateY(-3px); } 100% { transform: none; } }
 @keyframes treme { 0% { transform: translate(0); } 25% { transform: translate(3px, -1px) skewX(-6deg); } 50% { transform: translate(-3px, 1px); } 75% { transform: translate(2px, 0) skewX(4deg); } 100% { transform: none; } }
 @keyframes fatia1 { 0% { clip-path: inset(10% 0 70% 0); } 50% { clip-path: inset(45% 0 30% 0); transform: translate(6px, 0); } 100% { clip-path: inset(80% 0 5% 0); transform: translate(-3px, 0); } }
 @keyframes fatia2 { 0% { clip-path: inset(65% 0 10% 0); } 50% { clip-path: inset(5% 0 80% 0); transform: translate(-6px, 0); } 100% { clip-path: inset(35% 0 45% 0); transform: translate(3px, 0); } }
-@keyframes chacoalha { 0% { transform: translate(0); } 50% { transform: translate(-2px, 1px); } 100% { transform: none; } }
 @keyframes pisca-ruido { 0%, 100% { opacity: 0; } 33% { opacity: 1; transform: translateY(-8%); } 66% { opacity: .6; transform: translateY(12%); } }
 
 @media (max-width: 1180px) { .topo { grid-template-columns: 1fr 1fr; } .cidade { grid-column: 1 / -1; } .grupos { grid-template-columns: 1fr 1fr; } .barra { grid-template-columns: auto 1fr auto auto; } .barra .info, .barra .sub { display: none; } }
@@ -1180,7 +1180,8 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
     trocar("sub", fora.length ? `Fora: <b>${fora.map((s) => esc(s.nome)).join(", ")}</b>${txtBackup ? " · " + txtBackup : ""}`
       : txtBackup ? `${txtBackup}&nbsp;<span class="cursor"></span>` : `Todos respondem · Kuma sem alertas&nbsp;<span class="cursor"></span>`);
     $("radar").classList.toggle("alerta", fora.length > 0);
-    trocar("radar", todos.map((s, k) => `<i class="${s.situacao === "backup" ? "bk" : fora.includes(s) ? "off" : ""}" title="${esc(s.nome)}" style="left:${(50 + 36 * Math.cos(k * 2.4) * ((k % 3 + 1) / 3)).toFixed(1)}%;top:${(50 + 36 * Math.sin(k * 2.4) * ((k % 3 + 1) / 3)).toFixed(1)}%;animation-delay:${(k * 0.17).toFixed(2)}s"></i>`).join(""));
+    trocar("radar", todos.map((s, k) => `<i class="${s.situacao === "backup" ? "bk" : fora.includes(s) ? "off" : ""}" title="${esc(s.nome)}" style="left:${(50 + 36 * Math.cos(k * 2.4) * ((k % 3 + 1) / 3)).toFixed(1)}%;top:${(50 + 36 * Math.sin(k * 2.4) * ((k % 3 + 1) / 3)).toFixed(1)}%;animation-delay:${(((k * 2.4 * 180 / Math.PI + 90) % 360) / 360 * 3.2).toFixed(2)}s"></i>`).join(""));
+    sincronizarRadar();
     // host
     const h = d.host || {};
     if (h.uptime) boot = Date.now() - h.uptime * 1000;
@@ -1254,7 +1255,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
     if (ultimo.grupos !== html) {
       const primeira = !ultimo.grupos;
       ultimo.grupos = html; $("grupos").innerHTML = html;
-      if (primeira) $("grupos").querySelectorAll(".grupo, .oracle").forEach((g) => g.classList.add("liga"));
+      if (primeira) { $("grupos").querySelectorAll(".grupo, .oracle").forEach((g) => g.classList.add("liga")); setTimeout(() => document.documentElement.classList.add("pronto"), 1700); }
     }
     desenharOracle(d.oracle);
     desenharExtras(d);
@@ -1498,7 +1499,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
   // O botão AUTO liga/desliga a troca só neste aparelho (localStorage, não vai para o servidor)
   const raiz = document.documentElement;
   const telaAtual = () => raiz.classList.contains("tela-4") ? 4 : raiz.classList.contains("tela-3") ? 3 : raiz.classList.contains("tela-2") ? 2 : 1;
-  function irPara(t) { raiz.classList.toggle("tela-2", t === 2); raiz.classList.toggle("tela-3", t === 3); raiz.classList.toggle("tela-4", t === 4); }
+  function irPara(t) { surgir(() => { raiz.classList.toggle("tela-2", t === 2); raiz.classList.toggle("tela-3", t === 3); raiz.classList.toggle("tela-4", t === 4); }); }
   let girar = true, giro;
   try { girar = localStorage.getItem("painel-giro") !== "0"; } catch (e) {}
   function agendarGiro() {
@@ -1811,6 +1812,27 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
     falar(sorteia(x < .2 && daSkin.length ? daSkin : x < .35 && doClima.length ? doClima : x < .52 && dosDados.length ? dosDados : x < .75 && daEco.length ? daEco : FRASES, r));
   }
 
+  // ---------- movimento ----------
+  // radar: todas as animações no mesmo relógio (início 0 da página), para o ponto acender quando a varredura passa por ele
+  function sincronizarRadar() {
+    if (calmo) return;
+    try { $("radar").getAnimations({ subtree: true }).forEach((a) => { a.startTime = 0; }); } catch (e) {}
+  }
+  // troca de aba/tela: o que estava escondido e passou a aparecer entra subindo, em cascata curta; os gráficos se desenham
+  // da esquerda para a direita. Na carga da página quem anima é o .liga, então só depois de "pronto"
+  const quadrosVisiveis = () => new Set([...document.querySelectorAll(".hud .p")].filter((p) => p.offsetParent !== null || getComputedStyle(p).position === "fixed"));
+  function surgir(trocar) {
+    if (calmo || !document.documentElement.classList.contains("pronto")) return trocar();
+    const antes = quadrosVisiveis(); trocar();
+    let i = 0;
+    for (const p of quadrosVisiveis()) {
+      if (antes.has(p) || (p.parentElement && p.parentElement.closest(".p"))) continue;
+      const atraso = Math.min(i++, 9) * 35;
+      p.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: atraso, easing: "cubic-bezier(.2, .7, .2, 1)", fill: "backwards" });
+      p.querySelectorAll("svg").forEach((g) => { if (g.querySelector("polyline")) g.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 900, delay: atraso + 120, easing: "cubic-bezier(.3, .6, .2, 1)", fill: "backwards" }); });
+    }
+  }
+
   // glitch: a cada 9–20 s, por menos de meio segundo
   function glitch(r) {
     document.body.classList.add("glitch");
@@ -1833,7 +1855,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
   const ORDEM_ECO = ["usd", "eur", "btc", "ibov", "sp500", "nasdaq", "dow"];
 
   function mostrarAba(naEco) {
-    raiz.classList.toggle("aba-eco", naEco);
+    surgir(() => raiz.classList.toggle("aba-eco", naEco));
     document.querySelectorAll(".abas button").forEach((b) => b.setAttribute("aria-selected", String((b.dataset.aba === "eco") === naEco)));
     if (window.encaixarTablet) requestAnimationFrame(window.encaixarTablet);
   }

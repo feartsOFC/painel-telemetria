@@ -2,7 +2,13 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
-## [1.1.0] — 29/11/2026
+## [1.2.0] — 30/11/2026
+
+### Mudou
+- Trocar PAINEL ↔ ECONOMIA (e as telas do iPhone deitado) não deixa mais a tela vazia nem repete a animação de abertura: os quadros que aparecem sobem em cascata curta e os gráficos se desenham da esquerda para a direita. A animação de abertura ("liga") roda só ao carregar a página.
+- Radar: cada ponto acende (cresce e brilha) quando a varredura passa por ele e vai apagando até a próxima volta; serviço fora do ar continua piscando em vermelho.
+- Glitch: não sacode mais a página inteira; ficam o título dividido em cores e o ruído.
+ — 29/11/2026
 
 ### Novo
 - Guia do Claudinho (`docs/CLAUDINHO.md`): skins, ordem das roupas, gracinhas, falas, sincronia entre aparelhos, como criar uma skin e como usá-lo em outras páginas.
