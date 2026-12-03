@@ -2,6 +2,14 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.3.1] — 02/12/2026
+
+### Novo
+- `tests/`: 18 testes de unidade sem rede (`python3 -m unittest discover -s tests -t .`): etiquetas da faixa LOG
+  (inclusive o formato antigo `[copia-windows]` e o ruído de cooldown), todo prefixo de log dos scripts do host com
+  etiqueta, tetos da Cito (dia, mês, virada) e a conta sobrevivendo ao reinício, um re-login por vez, leitura do status
+  da Oracle e dos extras, lista de serviços.
+
 ## [1.3.0] — 02/12/2026
 
 ### Mudou
