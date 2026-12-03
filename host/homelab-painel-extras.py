@@ -7,17 +7,26 @@
 #   lucky     música atual do bot (CT201, player.db do Lucky)
 #   asf       contas online (API IPC do ASF) e jogos grátis pegos hoje (log do container) (CT200)
 #   energia   potência do iMac (SMC), preço da Tarifa Branca e custo de hoje/do mês (homelab-energia.py, no próprio host)
+# Desde 02/12/2026: tudo é consultado ao mesmo tempo; Kuma (muda 1x por dia) e Speedtest (1 teste por hora) só a cada
+# 30 e 10 min — nas outras rodadas vai o último valor guardado em CACHE. Os CTs são acessados com lxc-attach (o que o
+# `pct exec` faz por baixo, sem os ~0,8 s de CPU do pct a cada chamada).
 import json
+import os
 import subprocess
+import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
-PAINEL = __import__("os").environ.get("PAINEL_EXTRAS_URL", "http://10.0.77.38:8099/extras")  # outra URL só para testes
+PAINEL = os.environ.get("PAINEL_EXTRAS_URL", "http://10.0.77.38:8099/extras")  # outra URL só para testes
+CACHE = "/var/lib/homelab-painel/extras-cache.json"
+VALIDADE = {"kuma": 1800, "speedtest": 600}  # segundos; o que não está aqui é lido em toda rodada
 
 
 def no_ct(ct, codigo):
     """Roda um trecho Python dentro do CT e devolve o JSON que ele imprimir (ou None)."""
     try:
-        r = subprocess.run(["pct", "exec", str(ct), "--", "python3", "-c", codigo], capture_output=True, text=True, timeout=40)
+        r = subprocess.run(["lxc-attach", "-n", str(ct), "--clear-env", "--", "python3", "-c", codigo],
+                           capture_output=True, text=True, timeout=40)
         return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
     except Exception:
         return None
@@ -95,7 +104,32 @@ def limpar(kuma, speedtest, lucky, asf):
     }
 
 
-dados = {**limpar(no_ct(205, KUMA), no_ct(208, SPEEDTEST), no_ct(201, LUCKY), no_ct(200, ASF)), "energia": energia()}
+def coletar():
+    try:
+        cache = json.load(open(CACHE))
+    except (OSError, ValueError):
+        cache = {}
+    agora = time.time()
+    tarefas = {"kuma": lambda: no_ct(205, KUMA), "speedtest": lambda: no_ct(208, SPEEDTEST),
+               "lucky": lambda: no_ct(201, LUCKY), "asf": lambda: no_ct(200, ASF), "energia": energia}
+    usar_cache = {k for k, v in VALIDADE.items()
+                  if k in cache and cache[k].get("valor") is not None and agora - cache[k].get("em", 0) < v}
+    rodar = [k for k in tarefas if k not in usar_cache]
+    with ThreadPoolExecutor(max_workers=len(rodar)) as pool:
+        novos = dict(zip(rodar, pool.map(lambda k: tarefas[k](), rodar)))
+    for k in VALIDADE:
+        if k in novos and novos[k] is not None:
+            cache[k] = {"em": agora, "valor": novos[k]}
+    if any(k in novos for k in VALIDADE):
+        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+        with open(CACHE + ".tmp", "w") as f:
+            json.dump(cache, f)
+        os.replace(CACHE + ".tmp", CACHE)
+    valor = lambda k: novos[k] if k in novos else cache[k]["valor"]  # noqa: E731
+    return {**limpar(valor("kuma"), valor("speedtest"), valor("lucky"), valor("asf")), "energia": valor("energia")}
+
+
+dados = coletar()
 token = open("/etc/homelab-painel.token").read().strip()
 req = urllib.request.Request(PAINEL, data=json.dumps(dados).encode(), headers={"X-Token": token, "Content-Type": "application/json"})
 try:

@@ -1417,7 +1417,10 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
       <div class="trilha">${trilha}</div>${linha2}<div class="info"><span>CAÇANDO HÁ <b>${dur}</b></span><span>A1.FLEX · 4 OCPU · 24 GB</span></div>`);
   }
 
+  // aba/app em segundo plano: não consulta nada (bateria do iPhone/iPad); ao voltar, atualiza na hora (02/12/2026)
+  const escondida = () => document.visibilityState === "hidden";
   async function atualizar() {
+    if (escondida()) return;
     try {
       const r = await fetch("/api/tudo", { cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
@@ -1650,6 +1653,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
     vistos = Math.max(vistos, c.v);
   }
   async function sincronizar() {
+    if (escondida()) return;
     const t0 = Date.now();
     try {
       const r = await fetch("/claudinho?desde=" + Math.max(vistos, 0), { cache: "no-store", signal: AbortSignal.timeout(2500) });
@@ -2010,6 +2014,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
   }
 
   async function atualizarEco() {
+    if (escondida()) return;
     try {
       const r = await fetch("/api/economia", { cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
@@ -2113,6 +2118,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
     noRitmo("flash", 210000, 90000, (r) => { if (cl.dataset.skin === "mib" && !dormindo()) acao("flash", true, r); });
     if (new URLSearchParams(location.search).has("flash")) setTimeout(() => acao("flash", true), 3000);  // ?flash testa na hora
     setInterval(sincronizar, 3000);
+    document.addEventListener("visibilitychange", () => { if (!escondida()) { sincronizar(); atualizar(); atualizarEco(); } });
   })();
 })();
 </script>

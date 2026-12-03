@@ -2,6 +2,17 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.2.1] — 02/12/2026
+
+### Mudou
+- A página para de consultar o servidor enquanto está em segundo plano (aba escondida, app minimizado, tela do
+  iPhone/iPad apagada) e atualiza tudo na hora em que volta — menos bateria e menos pedidos.
+- Ícones, manifest e `widget.js` ficam 1 dia no cache do navegador (a página e a API continuam sem cache).
+- Host: `homelab-painel-extras.py` consulta os CTs ao mesmo tempo e com `lxc-attach` (o `pct exec` gastava ~0,8 s
+  de CPU por chamada); Kuma 30 dias e Speedtest só são relidos a cada 30 e 10 min (cache em
+  `/var/lib/homelab-painel/`). Rodada: 9 s / 3 s de CPU → 5 s / 0,3 s.
+- Host: o status da Oracle (`homelab-painel-avisos.sh`) vai a cada 6 min em vez de 2.
+
 ## [1.2.0] — 30/11/2026
 
 ### Mudou

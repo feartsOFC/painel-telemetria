@@ -103,7 +103,7 @@ estado = {"servicos": {}, "host": {}, "backup": {}, "logs_pve": [], "logs_midia"
           "discos": [], "downloads": [], "extras": {}, "rede": {}}
 eco = {"ativos": {}, "series": {}, "pregoes": {}, "indicadores": {}, "sucesso": 0}
 trava = threading.Lock()
-LIGADO = time.time()  # o status da Oracle só chega no próximo cron do host (até 2 min): a página mostra AGUARDANDO até lá
+LIGADO = time.time()  # o status da Oracle só chega no próximo envio do host (até 6 min): a página mostra AGUARDANDO até lá
 
 
 # ---------- utilidades ----------
@@ -883,12 +883,16 @@ def claudinho_clique(texto):
     return True
 
 
+# ícones, manifest e widget.js: 1 dia no cache do navegador (a página e a API continuam sem cache)
+ESTATICO = "public, max-age=86400"
+
+
 class Handler(sp.Handler):
-    def enviar(self, codigo, corpo, tipo):
+    def enviar(self, codigo, corpo, tipo, cache="no-store"):
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(corpo)
 
@@ -908,7 +912,7 @@ class Handler(sp.Handler):
             return self.enviar(200, open(os.path.join(WWW, "index.html"), "rb").read(), "text/html; charset=utf-8")
         if caminho in ("/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):
             # o iPad pede o ícone na raiz e ignora o do <link> quando aqui dá 404
-            return self.enviar(200, open(os.path.join(WWW, "icone-180.png"), "rb").read(), "image/png")
+            return self.enviar(200, open(os.path.join(WWW, "icone-180.png"), "rb").read(), "image/png", ESTATICO)
         if caminho.startswith("/www/"):
             nome = caminho[5:]
             f = os.path.join(WWW, nome)
@@ -917,7 +921,7 @@ class Handler(sp.Handler):
                     and os.path.dirname(os.path.realpath(f)) == os.path.realpath(WWW) and os.path.isfile(f):
                 tipo = {"svg": "image/svg+xml", "png": "image/png", "ico": "image/x-icon", "webmanifest": "application/manifest+json",
                         "js": "text/javascript; charset=utf-8"}.get(f.rsplit(".", 1)[-1], "application/octet-stream")
-                return self.enviar(200, open(f, "rb").read(), tipo)
+                return self.enviar(200, open(f, "rb").read(), tipo, ESTATICO)
         return super().do_GET()
 
     def do_POST(self):
