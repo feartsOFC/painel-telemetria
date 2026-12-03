@@ -156,66 +156,93 @@ def pve(caminho):
 
 
 def numeros():
+    # 10 serviços, cada um com timeout de 8 s: em série, 2–3 travados passavam dos 30 s do ciclo e os números
+    # atrasavam. Em paralelo desde 02/12/2026 (a ordem do resultado continua a mesma).
     n, host = {}, {}
-    try:
-        rec = pve("cluster/resources")
-        cts = [r for r in rec if r["type"] == "lxc"]
-        vms = [r for r in rec if r["type"] == "qemu"]
-        no = next(r for r in rec if r["type"] == "node")
-        host = {"cts": sum(r["status"] == "running" for r in cts), "cts_total": len(cts),
-                "vms": sum(r["status"] == "running" for r in vms), "vms_total": len(vms),
-                "cpu": round(no["cpu"] * 100), "mem": round(no["mem"] / no["maxmem"] * 100), "uptime": no.get("uptime")}
-        ativo = any(t["type"] == "vzdump" for t in pve("nodes/prox/tasks?source=active"))
-        guardar("backup", {"ativo": ativo, "cts": sorted(str(r["vmid"]) for r in cts if r.get("lock") == "backup")})
-        n["Proxmox"] = f"{host['cts']}/{host['cts_total']}|CTs"
-    except Exception as e:
-        print("ERRO proxmox:", e, flush=True)
-    try:
-        s = pihole("stats/summary")
-        host["dns"] = s["queries"]["total"]
-        host["bloq"] = round(s["queries"]["percent_blocked"])
-        n["Pi-hole"] = f"{br(s['queries']['total'])}|consultas"
-    except Exception as e:
-        print("ERRO pihole:", e, flush=True)
-    try:
-        pagina = pedir("http://10.0.77.35:3001/api/status-page/heartbeat/home")["heartbeatList"]
-        ultimos = [hb[-1]["status"] for hb in pagina.values() if hb]
-        n["Uptime Kuma"] = f"{sum(s == 1 for s in ultimos)}/{len(ultimos)}|no ar"
-    except Exception as e:
-        print("ERRO kuma:", e, flush=True)
-    try:
-        ses = pedir("http://10.0.77.36:8096/Sessions", jellyfin_auth())
-        n["Jellyfin"] = f"{sum(1 for s in ses if s.get('NowPlayingItem'))}|assistindo"
-    except Exception as e:
-        print("ERRO jellyfin:", e, flush=True)
-    try:
-        c = pedir("http://10.0.77.36:5055/api/v1/request/count", {"X-Api-Key": ENV("HOMEPAGE_VAR_SEERR_KEY")})
-        n["Seerr"] = f"{c.get('pending', 0)}|pendentes"
-    except Exception as e:
-        print("ERRO seerr:", e, flush=True)
-    for nome, porta, var in (("Radarr", 7878, "RADARR"), ("Sonarr", 8989, "SONARR")):
+
+    def _t0():
         try:
-            q = pedir(f"http://10.0.77.36:{porta}/api/v3/queue?pageSize=1", {"X-Api-Key": ENV(f"HOMEPAGE_VAR_{var}_KEY")})
-            n[nome] = f"{q['totalRecords']}|na fila"
+            rec = pve("cluster/resources")
+            cts = [r for r in rec if r["type"] == "lxc"]
+            vms = [r for r in rec if r["type"] == "qemu"]
+            no = next(r for r in rec if r["type"] == "node")
+            host.update({"cts": sum(r["status"] == "running" for r in cts), "cts_total": len(cts),
+                         "vms": sum(r["status"] == "running" for r in vms), "vms_total": len(vms),
+                         "cpu": round(no["cpu"] * 100), "mem": round(no["mem"] / no["maxmem"] * 100), "uptime": no.get("uptime")})
+            ativo = any(t["type"] == "vzdump" for t in pve("nodes/prox/tasks?source=active"))
+            guardar("backup", {"ativo": ativo, "cts": sorted(str(r["vmid"]) for r in cts if r.get("lock") == "backup")})
+            n["Proxmox"] = f"{host['cts']}/{host['cts_total']}|CTs"
         except Exception as e:
-            print(f"ERRO {nome}:", e, flush=True)
-    try:
-        idx = pedir("http://10.0.77.36:9696/api/v1/indexer", {"X-Api-Key": ENV("HOMEPAGE_VAR_PROWLARR_KEY")})
-        n["Prowlarr"] = f"{sum(1 for i in idx if i.get('enable'))}|indexadores"
-    except Exception as e:
-        print("ERRO prowlarr:", e, flush=True)
-    try:
-        b = pedir("http://10.0.77.36:6767/api/badges", {"X-API-KEY": ENV("HOMEPAGE_VAR_BAZARR_KEY")})
-        n["Bazarr"] = f"{b.get('episodes', 0) + b.get('movies', 0)}|sem legenda"
-    except Exception as e:
-        print("ERRO bazarr:", e, flush=True)
-    try:
-        info = qbit("transfer/info")
-        vel = info["dl_info_speed"]
-        n["qBittorrent"] = (f"{vel / 1048576:.1f} MB/s" if vel >= 1048576 else f"{vel // 1024} KB/s") + "|baixando"
-    except Exception as e:
-        print("ERRO qbit:", e, flush=True)
-    return n, host
+            print("ERRO proxmox:", e, flush=True)
+
+    def _t1():
+        try:
+            s = pihole("stats/summary")
+            host["dns"] = s["queries"]["total"]
+            host["bloq"] = round(s["queries"]["percent_blocked"])
+            n["Pi-hole"] = f"{br(s['queries']['total'])}|consultas"
+        except Exception as e:
+            print("ERRO pihole:", e, flush=True)
+
+    def _t2():
+        try:
+            pagina = pedir("http://10.0.77.35:3001/api/status-page/heartbeat/home")["heartbeatList"]
+            ultimos = [hb[-1]["status"] for hb in pagina.values() if hb]
+            n["Uptime Kuma"] = f"{sum(s == 1 for s in ultimos)}/{len(ultimos)}|no ar"
+        except Exception as e:
+            print("ERRO kuma:", e, flush=True)
+
+    def _t3():
+        try:
+            ses = pedir("http://10.0.77.36:8096/Sessions", jellyfin_auth())
+            n["Jellyfin"] = f"{sum(1 for s in ses if s.get('NowPlayingItem'))}|assistindo"
+        except Exception as e:
+            print("ERRO jellyfin:", e, flush=True)
+
+    def _t4():
+        try:
+            c = pedir("http://10.0.77.36:5055/api/v1/request/count", {"X-Api-Key": ENV("HOMEPAGE_VAR_SEERR_KEY")})
+            n["Seerr"] = f"{c.get('pending', 0)}|pendentes"
+        except Exception as e:
+            print("ERRO seerr:", e, flush=True)
+
+    def _t5():
+        for nome, porta, var in (("Radarr", 7878, "RADARR"), ("Sonarr", 8989, "SONARR")):
+            try:
+                q = pedir(f"http://10.0.77.36:{porta}/api/v3/queue?pageSize=1", {"X-Api-Key": ENV(f"HOMEPAGE_VAR_{var}_KEY")})
+                n[nome] = f"{q['totalRecords']}|na fila"
+            except Exception as e:
+                print(f"ERRO {nome}:", e, flush=True)
+
+    def _t6():
+        try:
+            idx = pedir("http://10.0.77.36:9696/api/v1/indexer", {"X-Api-Key": ENV("HOMEPAGE_VAR_PROWLARR_KEY")})
+            n["Prowlarr"] = f"{sum(1 for i in idx if i.get('enable'))}|indexadores"
+        except Exception as e:
+            print("ERRO prowlarr:", e, flush=True)
+
+    def _t7():
+        try:
+            b = pedir("http://10.0.77.36:6767/api/badges", {"X-API-KEY": ENV("HOMEPAGE_VAR_BAZARR_KEY")})
+            n["Bazarr"] = f"{b.get('episodes', 0) + b.get('movies', 0)}|sem legenda"
+        except Exception as e:
+            print("ERRO bazarr:", e, flush=True)
+
+    def _t8():
+        try:
+            info = qbit("transfer/info")
+            vel = info["dl_info_speed"]
+            n["qBittorrent"] = (f"{vel / 1048576:.1f} MB/s" if vel >= 1048576 else f"{vel // 1024} KB/s") + "|baixando"
+        except Exception as e:
+            print("ERRO qbit:", e, flush=True)
+
+    ts = [threading.Thread(target=f, daemon=True) for f in (_t0, _t1, _t2, _t3, _t4, _t5, _t6, _t7, _t8)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(20)
+    ordem = ("Proxmox", "Pi-hole", "Uptime Kuma", "Jellyfin", "Seerr", "Radarr", "Sonarr", "Prowlarr", "Bazarr", "qBittorrent")
+    return {k: n[k] for k in ordem if k in n}, host
 
 
 def jellyfin_auth():
@@ -225,19 +252,30 @@ def jellyfin_auth():
 _pihole_sid = {"v": None}
 
 
+_trava_login = threading.Lock()  # números e mídia rodam em threads: dois re-logins juntos abriam sessões a mais
+
+
+def _relogar(guardado, visto, func):
+    """Faz login só se ninguém renovou enquanto esperava a trava (`visto` = valor que deu erro)."""
+    with _trava_login:
+        if guardado["v"] == visto:
+            func()
+
+
 def pihole(caminho):
     # Reaproveita a mesma sessão (o Pi-hole limita quantas sessões ficam abertas)
     def entrar():
         _pihole_sid["v"] = pedir("http://10.0.77.33:8081/api/auth", {"Content-Type": "application/json"},
                                  json.dumps({"password": ENV("HOMEPAGE_VAR_PIHOLE_KEY")}).encode())["session"]["sid"]
     if not _pihole_sid["v"]:
-        entrar()
+        _relogar(_pihole_sid, None, entrar)
+    sid = _pihole_sid["v"]
     try:
-        return pedir("http://10.0.77.33:8081/api/" + caminho, {"X-FTL-SID": _pihole_sid["v"]})
+        return pedir("http://10.0.77.33:8081/api/" + caminho, {"X-FTL-SID": sid})
     except urllib.error.HTTPError as e:
         if e.code != 401:
             raise
-        entrar()
+        _relogar(_pihole_sid, sid, entrar)
         return pedir("http://10.0.77.33:8081/api/" + caminho, {"X-FTL-SID": _pihole_sid["v"]})
 
 
@@ -252,13 +290,14 @@ def qbit(caminho):
         with urllib.request.urlopen(req, timeout=8) as r:
             _qbit_cookie["v"] = (r.headers.get("Set-Cookie") or "").split(";")[0]
     if not _qbit_cookie["v"]:
-        entrar()
+        _relogar(_qbit_cookie, None, entrar)
+    cookie = _qbit_cookie["v"]
     try:
-        return pedir("http://10.0.77.36:8080/api/v2/" + caminho, {"Cookie": _qbit_cookie["v"]})
+        return pedir("http://10.0.77.36:8080/api/v2/" + caminho, {"Cookie": cookie})
     except urllib.error.HTTPError as e:
         if e.code != 403:
             raise
-        entrar()
+        _relogar(_qbit_cookie, cookie, entrar)
         return pedir("http://10.0.77.36:8080/api/v2/" + caminho, {"Cookie": _qbit_cookie["v"]})
 
 
@@ -339,6 +378,14 @@ def limpar_aviso(msg):
     return msg.split(" | ")[0].strip()
 
 
+# prefixo da linha no /var/log/homelab-avisos.log → etiqueta na faixa LOG (02/12/2026: os scripts novos apareciam com
+# o prefixo cru, e "em cooldown, ignorado" virava evento)
+AVISO_ORIGEM = {"enviado": "HOST", "boot avisado": "HOST", "trava": "HOST", "ytdlp": "HOST", "backup": "BACKUP",
+                "copia-windows": "BACKUP", "rede-guarda": "REDE", "claude-diagnostico": "CLAUDE", "modo-copia": "CÓPIA",
+                "minerva-entrega": "MINERVA", "pedidos-torrent": "DOWNLOAD"}
+AVISO_RUIDO = ("em cooldown, ignorado", "já há um diagnóstico rodando")
+
+
 def ler_avisos(texto):
     saida = []
     for linha in texto.splitlines():
@@ -346,10 +393,15 @@ def ler_avisos(texto):
         if not m:
             continue
         ts = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
-        corpo = m.group(2)
-        corpo = re.sub(r"^(enviado|boot avisado|backup|ytdlp): ", "", corpo)
-        alerta = any(k in corpo for k in ("🔴", "⚠️", "ERRO", "inesperado", "atrasado", "unhealthy"))
-        saida.append({"t": ts, "quando": hhmm(ts), "tag": "HOST", "tipo": "alerta" if alerta else "ok", "txt": limpar_aviso(corpo)})
+        corpo, tag = m.group(2), "HOST"
+        p = re.match(r"\[([a-z-]+)\] +|([a-z][a-z -]*?): ", corpo)  # "[copia-windows] …" (antigo) ou "nome: …"
+        if p and (p.group(1) or p.group(2)) in AVISO_ORIGEM:
+            tag = AVISO_ORIGEM[p.group(1) or p.group(2)]
+            corpo = corpo[p.end():].strip()
+        if any(r in corpo for r in AVISO_RUIDO):
+            continue
+        alerta = any(k in corpo for k in ("🔴", "⚠️", "ERRO", "inesperado", "atrasado", "unhealthy", "falhou", "FALHOU"))
+        saida.append({"t": ts, "quando": hhmm(ts), "tag": tag, "tipo": "alerta" if alerta else "ok", "txt": limpar_aviso(corpo)})
     guardar("avisos", saida[-12:])
 
 
@@ -599,12 +651,40 @@ def economia():
 #   a cada 30 s → os dois pedidos ficam 31 s separados, a cada 5 min. Se o HTML mudar, ajustar ler_furia / LeitorChave.
 # - Cito API (chave CITO_API_KEY no /opt/homepage/.env): placar de rounds, round atual e cronômetro, só enquanto a
 #   Liquipedia mostra jogo da FURIA já começado. Plano grátis: 500 pedidos/mês, 200/dia, dados ~60 s atrasados →
-#   1 pedido por minuto durante o jogo e teto de CITO_TETO_DIA por dia. Sem chave, o quadro fica só com a Liquipedia.
+#   1 pedido a cada CITO_INTERVALO s durante o jogo, teto de CITO_TETO_DIA por dia e CITO_TETO_MES por mês, contados
+#   em CITO_CONTA (pasta /dados, gravável: reiniciar o container não zera mais a conta — 02/12/2026). Sem chave, ou
+#   com o teto atingido, o quadro fica só com a Liquipedia.
 LIQUIPEDIA = "https://liquipedia.net/counterstrike/api.php?action=parse&page={}&prop=text&format=json"
 LP_UA = {"Accept-Encoding": "gzip", "User-Agent": "homelab-painel/1.0 (painel pessoal, uso nao comercial)"}
 CITO = "https://api.citoapi.com/api/v1/cs2"
-CITO_TETO_DIA = 180
-furia = {"jogos": [], "quando": 0, "chave": None, "vivo": None, "cito": {"dia": "", "gastos": 0, "id": None}}
+CITO_TETO_DIA = 120
+CITO_TETO_MES = 470          # dos 500 do plano grátis, com folga
+CITO_INTERVALO = 120         # s entre pedidos durante o jogo (~60 por jogo de 2 h → ~7 jogos por mês)
+CITO_CONTA = os.environ.get("CITO_CONTA", "/dados/cito.json")
+furia = {"jogos": [], "quando": 0, "chave": None, "vivo": None,
+         "cito": {"dia": "", "gastos": 0, "mes": "", "gastos_mes": 0, "id": None, "ultimo": 0}}
+
+
+def _cito_ler():
+    try:
+        with open(CITO_CONTA) as f:
+            furia["cito"].update({k: v for k, v in json.load(f).items() if k in ("dia", "gastos", "mes", "gastos_mes")})
+    except (OSError, ValueError):
+        pass
+
+
+def _cito_gravar():
+    ct = furia["cito"]
+    try:
+        tmp = CITO_CONTA + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({k: ct[k] for k in ("dia", "gastos", "mes", "gastos_mes")}, f)
+        os.replace(tmp, CITO_CONTA)
+    except OSError as e:
+        print("ERRO cito (conta):", e, flush=True)
+
+
+_cito_ler()
 
 
 def ler_furia(pagina):
@@ -734,14 +814,25 @@ def coletar_furia():
         furia["chave"] = c and {**c, "torneio": torneio.split(" - ")[0], "quando": time.time()}
 
 
+def cito_sobra():
+    """Pedidos que ainda cabem hoje (0 = teto do dia ou do mês atingido)."""
+    ct = furia["cito"]
+    hoje = dt.date.today()
+    if ct["dia"] != hoje.isoformat():
+        ct.update(dia=hoje.isoformat(), gastos=0)
+    if ct["mes"] != hoje.strftime("%Y-%m"):
+        ct.update(mes=hoje.strftime("%Y-%m"), gastos_mes=0)
+    return max(0, min(CITO_TETO_DIA - ct["gastos"], CITO_TETO_MES - ct["gastos_mes"]))
+
+
 def cito(caminho):
     ct = furia["cito"]
-    hoje = dt.date.today().isoformat()
-    if ct["dia"] != hoje:
-        ct.update(dia=hoje, gastos=0)
-    if ct["gastos"] >= CITO_TETO_DIA:
-        raise RuntimeError("teto diário da Cito atingido")
+    if not cito_sobra():
+        raise RuntimeError(f"teto da Cito atingido ({ct['gastos']} hoje, {ct['gastos_mes']} no mês)")
     ct["gastos"] += 1
+    ct["gastos_mes"] += 1
+    ct["ultimo"] = time.time()
+    _cito_gravar()
     return pedir(CITO + caminho, {"x-api-key": ENV("CITO_API_KEY", "")}, tempo=15)
 
 
@@ -774,6 +865,8 @@ def coletar_vivo():
             furia["cito"]["id"] = None
         return
     ct = furia["cito"]
+    if time.time() - ct.get("ultimo", 0) < CITO_INTERVALO - 5 or not cito_sobra():
+        return  # placar fica com o último recebido (o quadro mostra a idade dele)
     if not ct["id"]:
         lista = cito("/live")
         lista = lista.get("data", lista) if isinstance(lista, dict) else lista

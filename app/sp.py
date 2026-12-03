@@ -4,7 +4,8 @@
 #   /transito  lentidão por região (site da CET, sem API oficial)
 #   /metro     situação das linhas do Metrô (site do Metrô, sem API oficial; CPTM bloqueia robôs)
 #   /rodizio   rodízio municipal de hoje (calculado, considera feriados)
-#   /extras    dólar (AwesomeAPI) e próximo feriado (BrasilAPI + feriados de SP)
+#   /extras    próximo feriado (BrasilAPI + feriados de SP). O dólar saiu daqui em 02/12/2026 (a aba ECONOMIA tem o
+#              dela; se a AwesomeAPI caísse, o /saude acusava "extras" atrasado à toa)
 #   /saude     ok=false se alguma fonte está sem atualizar (monitor no Uptime Kuma)
 import datetime as dt
 import html
@@ -18,7 +19,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 UA = "Mozilla/5.0 (X11; Linux x86_64) homelab-homepage"
 CET = "https://www.cetsp.com.br/transito-agora/transito-nas-principais-vias.aspx"
 METRO = "https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php"
-DOLAR = "https://economia.awesomeapi.com.br/json/last/USD-BRL"
 FERIADOS = "https://brasilapi.com.br/api/feriados/v1/{}"
 INTERVALO = 300
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
@@ -128,14 +128,10 @@ def proximo_rodizio(hoje):
 
 
 def extras():
-    usd = json.loads(baixar(DOLAR))["USDBRL"]
-    var = float(usd["pctChange"])
     hoje = dt.date.today()
     data, nome = min((d, n) for d, n in feriados.items() if d > hoje)
     faltam = (data - hoje).days
-    return {"dolar": f"R$ {br(float(usd['bid']))}",
-            "variacao": f"{'+' if var >= 0 else ''}{br(var)}%",
-            "feriado": f"{nome} · {data:%d/%m} ({DIAS[data.weekday()][:3]})",
+    return {"feriado": f"{nome} · {data:%d/%m} ({DIAS[data.weekday()][:3]})",
             "faltam": "amanhã" if faltam == 1 else f"{faltam} dias"}
 
 

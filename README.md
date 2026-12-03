@@ -62,7 +62,7 @@ bancos SQLite abertos com `mode=ro`) e faz POST para o painel com um token.
 
 ```
 app/painel.py         servidor: coletas, /api/tudo, /api/economia, /api/widget, recepção do host, Claudinho
-app/sp.py             dados de São Paulo (trânsito, metrô, rodízio, dólar, feriados) e endpoints antigos
+app/sp.py             dados de São Paulo (trânsito, metrô, rodízio, feriados) e endpoints antigos
 app/www/index.html    a página inteira (HTML + CSS + JS num arquivo)
 app/www/widget.js     widget do iPhone (Scriptable)
 host/                 scripts do host que alimentam o painel + o cron

@@ -67,11 +67,34 @@ import json, subprocess, urllib.request, datetime
 senha = json.load(open("/opt/asf/config/ASF.json")).get("IPCPassword", "")
 req = urllib.request.Request("http://127.0.0.1:1242/Api/Bot/ASF", headers={"Authentication": senha})
 bots = json.load(urllib.request.urlopen(req, timeout=10))["Result"].values()
-hoje = datetime.date.today().isoformat() + "T00:00:00"
-log = subprocess.run(["docker", "logs", "asf", "--since", hoje], capture_output=True, text=True, timeout=30)
-gratis = sum(1 for l in (log.stdout + log.stderr).splitlines() if "ClaimFreeApp()" in l and "Status: OK" in l)
+# "grátis hoje" = jogos DISTINTOS (antes contava conta × jogo: 35 contas pegando o mesmo jogo = 35). As licenças
+# (conta × jogo) vão à parte. Lê o log só a partir de onde parou (estado no CT200), não o dia inteiro a cada 2 min.
+import re
+EST = "/var/tmp/painel-asf.json"
+agora = datetime.datetime.now()
+hoje = agora.date().isoformat()
+try:
+    est = json.load(open(EST))
+except Exception:
+    est = {}
+if est.get("dia") != hoje:
+    est = {"dia": hoje, "desde": hoje + "T00:00:00", "ids": [], "licencas": 0}
+log = subprocess.run(["docker", "logs", "asf", "--since", est["desde"]], capture_output=True, text=True, timeout=30)
+ids = set(est["ids"])
+for l in (log.stdout + log.stderr).splitlines():
+    if "ClaimFreeApp()" in l and "Status: OK" in l and l[:19] >= est["desde"].replace("T", " "):
+        m = re.search(r"ClaimFreeApp\(\) ID: (\S+)", l)
+        if m:
+            ids.add(m.group(1))
+            est["licencas"] += 1
+est.update(ids=sorted(ids), desde=agora.strftime("%Y-%m-%dT%H:%M:%S"))
+tmp = EST + ".tmp"
+json.dump(est, open(tmp, "w"))
+import os
+os.replace(tmp, EST)
 print(json.dumps({"online": sum(1 for b in bots if b.get("IsConnectedAndLoggedOn")),
-                  "ativas": sum(1 for b in bots if b.get("KeepRunning")), "total": len(bots), "gratis_hoje": gratis}))
+                  "ativas": sum(1 for b in bots if b.get("KeepRunning")), "total": len(bots), "gratis_hoje": len(ids),
+                  "licencas_hoje": est["licencas"]}))
 '''
 
 def energia():
@@ -100,7 +123,7 @@ def limpar(kuma, speedtest, lucky, asf):
         "lucky": {"conectado": lucky.get("conectado") is True, "pausado": lucky.get("pausado") is True, "titulo": _txt(lucky.get("titulo")),
                   "artista": _txt(lucky.get("artista")), "duracao": _num(lucky.get("duracao")), "capa": _txt(lucky.get("capa"), 500),
                   "atualizado": _txt(lucky.get("atualizado"), 40), "fila": _num(lucky.get("fila"))} if isinstance(lucky, dict) else None,
-        "asf": {k: _num(asf.get(k)) for k in ("online", "ativas", "total", "gratis_hoje")} if isinstance(asf, dict) else None,
+        "asf": {k: _num(asf.get(k)) for k in ("online", "ativas", "total", "gratis_hoje", "licencas_hoje")} if isinstance(asf, dict) else None,
     }
 
 

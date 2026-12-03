@@ -2,6 +2,26 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.3.0] — 02/12/2026
+
+### Mudou
+- Faixa LOG: os avisos do host aparecem com a etiqueta de quem avisou (REDE, CLAUDE, CÓPIA, MINERVA, BACKUP,
+  DOWNLOAD) e sem o prefixo cru; "em cooldown, ignorado" e "já há um diagnóstico rodando" não viram mais evento;
+  linhas com "falhou" contam como alerta.
+- ASF: "grátis hoje" conta jogos **distintos** (antes, 35 contas pegando o mesmo jogo contavam 35); as licenças
+  (conta × jogo) vêm à parte em `licencas_hoje`. O log do ASF é lido só a partir de onde parou, não o dia inteiro a
+  cada 2 min.
+- Placar ao vivo (Cito): 1 pedido a cada 2 min durante o jogo, teto de 120 por dia **e 470 por mês** (plano grátis =
+  500/mês), com a conta guardada em `/dados/cito.json` — reiniciar o container não zera mais. Precisa do volume
+  `./dados:/dados` no `docker-compose.yml`.
+- Os ~10 números dos serviços (Proxmox, Pi-hole, Kuma, Jellyfin, *arr, qBit) são buscados em paralelo: um serviço
+  travado não atrasa mais os outros.
+
+### Corrigido
+- `sp.py` ainda baixava o dólar da AwesomeAPI, que não aparece mais em lugar nenhum; se essa API caísse, o `/saude`
+  acusava "extras" atrasado e o Uptime Kuma marcava o painel como fora. Saiu.
+- Dois re-logins ao mesmo tempo no Pi-hole/qBit (threads de números e mídia) abriam sessões a mais; agora um por vez.
+
 ## [1.2.1] — 02/12/2026
 
 ### Mudou
