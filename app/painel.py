@@ -381,7 +381,7 @@ def limpar_aviso(msg):
 # prefixo da linha no /var/log/homelab-avisos.log → etiqueta na faixa LOG (02/12/2026: os scripts novos apareciam com
 # o prefixo cru, e "em cooldown, ignorado" virava evento)
 AVISO_ORIGEM = {"enviado": "HOST", "boot avisado": "HOST", "trava": "HOST", "ytdlp": "HOST", "backup": "BACKUP",
-                "copia-windows": "BACKUP", "rede-guarda": "REDE", "claude-diagnostico": "CLAUDE", "modo-copia": "CÓPIA",
+                "copia-windows": "BACKUP", "rede-guarda": "REDE", "claude-diagnostico": "CLAUDE", "claude-novidades": "CLAUDE", "modo-copia": "CÓPIA",
                 "minerva-entrega": "MINERVA", "pedidos-torrent": "DOWNLOAD"}
 AVISO_RUIDO = ("em cooldown, ignorado", "já há um diagnóstico rodando")
 

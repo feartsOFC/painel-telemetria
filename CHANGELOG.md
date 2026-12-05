@@ -2,6 +2,12 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.3.2] — 05/12/2026
+
+### Mudou
+- Faixa LOG: as linhas da varredura mensal de novidades do Claude (`claude-novidades`, homelab-scripts v1.5.0)
+  aparecem com a etiqueta CLAUDE, e não com o prefixo cru.
+
 ## [1.3.1] — 02/12/2026
 
 ### Novo
