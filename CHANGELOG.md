@@ -2,6 +2,31 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.3.3] — 08/12/2026
+
+### Novo
+- Testes para o que ainda não tinha (o código do programa não mudou):
+  - `tests/test_extras.py` (26): `homelab-painel-extras.py` — filtro do que vem dos CTs (tipos, tamanhos, chaves
+    extras), `lxc-attach` e `homelab-energia.py` com falha/timeout, cache do Kuma (30 min) e do Speedtest (10 min),
+    consultas em paralelo, e os trechos que rodam dentro dos CTs (Kuma, Speedtest, Lucky, ASF) contra bancos SQLite
+    temporários; o script inteiro como o cron roda, com POST e token falsos.
+  - `tests/test_avisos.py` (6): `homelab-painel-avisos.sh` com curl/lxc falsos — só linhas com data, as últimas 60,
+    token, Oracle a cada 6 min ou com `ORACLE_AGORA=1`, CT parado não envia.
+  - `tests/widget.test.mjs` (17): widget do Scriptable num `vm` do Node — barras, cores dos discos, os 3 tamanhos e a
+    tela bloqueada, sem sinal, dados faltando.
+  - `tests/claudinho.test.mjs` (27): datas especiais, noite, rodízio diário, sincronia de skin com o painel, clique,
+    falas do Wake Center (PC ligou/desligou), passeio e resize; CSS cobre toda skin e gracinha; skins iguais às do
+    painel.
+- Testes JS: `node --test tests/*.test.mjs` (Node 22, sem dependências).
+
+### Observação
+Bugs achados pelos testes e ainda **não corrigidos** (marcados como falha esperada):
+- `homelab-painel-avisos.sh`: sem `/var/log/homelab-avisos.log` o script sai antes da parte da Oracle, e o quadro
+  ORACLE ARM não recebe nada (instalação nova).
+- `homelab-painel-extras.py`: `licencas_hoje` do ASF conta de novo uma linha gravada no mesmo segundo da leitura
+  anterior; cache que é JSON válido mas não é objeto derruba a coleta.
+- `widget.js`: na tela bloqueada, JSON sem `host` ou `internet` quebra o widget (hoje o painel sempre manda os dois).
+
 ## [1.3.2] — 05/12/2026
 
 ### Mudou

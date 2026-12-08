@@ -95,6 +95,12 @@ Histórico de versões: [CHANGELOG.md](CHANGELOG.md).
 
 ## Testes
 
+Sem rede, sem Discord e sem tocar no Proxmox: tudo com dados falsos e pastas temporárias.
+
 ```bash
-python3 -m unittest discover -s tests -t .
+python3 -m unittest discover -s tests -t .   # painel.py, homelab-painel-extras.py, homelab-painel-avisos.sh
+node --test tests/*.test.mjs                 # widget.js (Scriptable) e claudinho.js (Node 22, sem npm)
 ```
+
+Bugs conhecidos que ainda não foram corrigidos ficam marcados como falha esperada (`expectedFailure` no Python,
+`todo` no Node), com a explicação no próprio teste.
