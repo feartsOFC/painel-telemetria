@@ -2,6 +2,29 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.3.5] — 08/12/2026
+
+### Novo
+- Mais testes (o código do programa não mudou), todos sem rede e com respostas falsas. Python: 51 → 160 testes;
+  cobertura de linhas medida com `trace`: `painel.py` 25% → 98%, `sp.py` 24% → 99%, `homelab-painel-extras.py`
+  88% → 100% (o que falta é só o bloco `if __name__ == "__main__"`, que abre as portas 8080/8099 e fica rodando).
+  - `tests/test_painel_coletores.py` (68): `pedir` (gzip, JSON inválido, resposta vazia, HTTP 4xx/5xx, timeout),
+    `checar` (4xx conta como no ar, 5xx/timeout como fora), token do Proxmox, sessão do Pi-hole e cookie do
+    qBittorrent (login uma vez, relogar só no 401/403, outros erros não relogam), os números dos 10 serviços em
+    paralelo (ordem fixa, um fora não derruba os outros), situação ok/soluço/fora/backup, logs do Proxmox, Jellyfin e
+    qBittorrent, discos e SMART (SATA e NVMe), filas do Sonarr/Radarr, notícias, clima, uso de rede, aba ECONOMIA
+    (Yahoo, pregão aberto/feriado, histórico, indicadores do BC fora de ordem), FURIA (jogos e chave da Liquipedia,
+    placar ao vivo da Cito do lado certo, sem chave/sem jogo não gasta pedido) e `em_loop` seguindo depois de erro.
+  - `tests/test_painel_http.py` (16): o servidor de verdade em 127.0.0.1 — `/api/tudo`, `/api/widget`,
+    `/api/economia`, `/claudinho` (GET/POST), POST do host com token certo, errado ou sem token, página, ícones,
+    `/www/` e as rotas antigas do `sp.py`. Caminhos que tentam sair de `www/` (`../`, `%2e%2e`, barra invertida,
+    caminho absoluto, link simbólico para fora, subpasta) dão 404 sem conteúdo.
+  - `tests/test_sp.py` (25): Páscoa (2019, 2024–2027, 2038), feriados da BrasilAPI + os de SP (Corpus Christi =
+    Páscoa + 60), trânsito da CET e metrô com HTML mínimo, rodízio por final de placa × dia da semana e horário,
+    fim de semana e feriado sem rodízio, próximo rodízio pulando feriado, próximo feriado, o ciclo de 5 min com uma
+    fonte fora, `/saude` e o `Handler`.
+- Nenhum bug novo achado nesta rodada.
+
 ## [1.3.4] — 08/12/2026
 
 ### Corrigido

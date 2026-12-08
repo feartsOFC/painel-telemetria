@@ -441,7 +441,8 @@ class TestScriptInteiro(unittest.TestCase):
                 mock.patch.object(sys, "argv", list(argv)), \
                 mock.patch.dict(os.environ, {"PAINEL_EXTRAS_URL": "http://teste.invalid/extras"}), \
                 contextlib.redirect_stdout(saida):
-            exec(compile(codigo, ARQ, "exec"), {"__name__": "__main__"})
+            # __file__ no namespace: o `trace` do Python só conta as linhas do nível do módulo com ele
+            exec(compile(codigo, ARQ, "exec"), {"__name__": "__main__", "__file__": ARQ})
         return saida.getvalue()
 
     def test_post_com_token(self):

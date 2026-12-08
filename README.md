@@ -96,9 +96,10 @@ Histórico de versões: [CHANGELOG.md](CHANGELOG.md).
 ## Testes
 
 Sem rede, sem Discord e sem tocar no Proxmox: tudo com dados falsos e pastas temporárias.
+Os testes das rotas sobem o servidor do painel em 127.0.0.1 numa porta livre.
 
 ```bash
-python3 -m unittest discover -s tests -t .   # painel.py, homelab-painel-extras.py, homelab-painel-avisos.sh
+python3 -m unittest discover -s tests -t .   # painel.py (coletores e rotas HTTP), sp.py, homelab-painel-extras.py, homelab-painel-avisos.sh
 node --test tests/*.test.mjs                 # widget.js (Scriptable) e claudinho.js (Node 22, sem npm)
 ```
 
