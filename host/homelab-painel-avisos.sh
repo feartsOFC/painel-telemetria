@@ -1,9 +1,11 @@
 #!/bin/sh
 # Manda o fim do log de avisos do host (/var/log/homelab-avisos.log) para o painel do CT207
 # (homepage.home), que mostra os eventos na faixa LOG do topo. Cron em /etc/cron.d/homelab-painel.
-[ -f /var/log/homelab-avisos.log ] || exit 0
-grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} ' /var/log/homelab-avisos.log | tail -n 60 |
-  curl -s -m 10 -o /dev/null -H "X-Token: $(cat /etc/homelab-painel.token)" --data-binary @- http://10.0.77.38:8099/avisos
+# Sem o log (instalação nova) pula só esta parte: a da Oracle, abaixo, roda do mesmo jeito.
+if [ -f /var/log/homelab-avisos.log ]; then
+  grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} ' /var/log/homelab-avisos.log | tail -n 60 |
+    curl -s -m 10 -o /dev/null -H "X-Token: $(cat /etc/homelab-painel.token)" --data-binary @- http://10.0.77.38:8099/avisos
+fi
 
 # Caçador da VM ARM da Oracle (CT209): status + tentativas das últimas 24 h, para o quadro ORACLE ARM do painel.
 # Desde 02/12/2026 só a cada 6 min (lê 24 h de journal; o quadro não precisa de mais) e com lxc-info/lxc-attach no

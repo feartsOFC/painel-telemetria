@@ -230,13 +230,10 @@ class TestColetar(Temp):
         self.assertEqual(self.E["coletar"]()["kuma"], {"Pi-hole": 99.9})
         self.assertEqual(set(self.ler_cache()), {"kuma", "speedtest"})
 
-    @unittest.expectedFailure
     def test_cache_json_que_nao_e_objeto(self):
-        # BUG (08/12/2026): um cache que é JSON válido mas não é objeto ("[]", "null", {"kuma": 5}) passa pelo
-        # try/except (que só pega OSError/ValueError) e derruba a coleta inteira com TypeError/AttributeError; o
-        # painel fica sem extras até alguém apagar o arquivo. O próprio script só grava objetos, então só acontece
-        # com o arquivo mexido à mão.
-        for conteudo in ("[]", "null", '{"kuma": 5}'):
+        # Corrigido na v1.3.4: cache que é JSON válido mas fora do formato ("[]", "null", entrada que não é objeto ou
+        # sem "em" numérico) é ignorado como o corrompido, em vez de derrubar a coleta com TypeError.
+        for conteudo in ("[]", "null", '{"kuma": 5}', '{"kuma": {"valor": {"x": 1}, "em": "ontem"}}'):
             self.gravar_cache(conteudo)
             self.preparar()
             self.assertEqual(self.E["coletar"]()["kuma"], {"Pi-hole": 99.9})
@@ -387,16 +384,26 @@ class TestTrechosDosCts(unittest.TestCase):
         self.assertEqual((r["gratis_hoje"], r["licencas_hoje"]), (0, 0))
         self.assertEqual(ch[1][1][4], "2026-12-09T00:00:00")
 
-    @unittest.expectedFailure
-    def test_asf_linha_no_segundo_do_corte_conta_duas_vezes(self):
-        # BUG (08/12/2026): o ponto de corte guarda só até o segundo ("desde" = hora da leitura sem fração) e o filtro
-        # é `>=`. Uma linha gravada no mesmo segundo da leitura anterior volta no `docker logs --since` seguinte e
-        # conta de novo em licencas_hoje (gratis_hoje não, porque os IDs são um conjunto).
+    def test_asf_linha_no_segundo_do_corte_conta_uma_vez(self):
+        # Corrigido na v1.3.4: o corte vai só até o segundo e o `docker logs --since` devolve o segundo inteiro; o
+        # estado guarda quantas licenças daquele segundo já contaram ("no_corte"), então a linha não conta 2×.
         self.est = os.path.join(self.tmp.name, "painel-asf.json")
         log = ["2026-12-08 09:00:00|ASF|INFO|b1|ClaimFreeApp() ID: 111, Status: OK"]
         self.asf(dt.datetime(2026, 12, 8, 9, 0, 0, 900000), log)
         r, _ = self.asf(dt.datetime(2026, 12, 8, 9, 2, 0), log)
         self.assertEqual(r["licencas_hoje"], 1)
+
+    def test_asf_linha_nova_no_segundo_do_corte_ainda_conta(self):
+        # a correção acima não pode perder a licença gravada depois da leitura, ainda no mesmo segundo
+        self.est = os.path.join(self.tmp.name, "painel-asf.json")
+        log = ["2026-12-08 09:00:00|ASF|INFO|b1|ClaimFreeApp() ID: 111, Status: OK"]
+        self.asf(dt.datetime(2026, 12, 8, 9, 0, 0, 500000), log)
+        log.append("2026-12-08 09:00:00|ASF|INFO|b2|ClaimFreeApp() ID: 111, Status: OK")
+        log.append("2026-12-08 09:00:00|ASF|INFO|b2|ClaimFreeApp() ID: 222, Status: OK")
+        r, _ = self.asf(dt.datetime(2026, 12, 8, 9, 2, 0), log)
+        self.assertEqual((r["gratis_hoje"], r["licencas_hoje"]), (2, 3))
+        r, _ = self.asf(dt.datetime(2026, 12, 8, 9, 4, 0), log)  # e não conta de novo depois
+        self.assertEqual((r["gratis_hoje"], r["licencas_hoje"]), (2, 3))
 
 
 class TestScriptInteiro(unittest.TestCase):

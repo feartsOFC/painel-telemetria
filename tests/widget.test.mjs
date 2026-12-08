@@ -231,12 +231,14 @@ test("tela bloqueada: inline, circular e retangular", async () => {
     ["● 2 FORA: A, B", "CPU 12% · RAM 61%", "NET ↓480 Mbps"]);
 });
 
-// BUG (08/12/2026): na tela bloqueada o widget usa d.host.cpu e d.internet.down sem o `|| {}` que o tamanho grande
-// usa; se o painel responder sem `host` ou `internet` (JSON parcial), o script do Scriptable lança TypeError e o widget
-// mostra erro em vez de "sem sinal". Hoje o /api/widget sempre manda as duas chaves, então não acontece em produção.
-test("tela bloqueada com JSON parcial não quebra", { todo: "widget.js usa d.host/d.internet sem proteção na tela bloqueada" }, async () => {
-  for (const familia of ["accessoryInline", "accessoryRectangular"]) {
-    const r = await rodar({ familia, dados: { agora: "01:00", fora: [] } });
-    assert.ok(r.linhas.length > 0, familia);
+// Corrigido na v1.3.4: na tela bloqueada, JSON sem `host`/`internet` (ou sem `fora`) mostra "—" em vez de quebrar.
+test("tela bloqueada com JSON parcial não quebra", async () => {
+  for (const familia of ["accessoryInline", "accessoryRectangular", "accessoryCircular"]) {
+    for (const dados of [{ agora: "01:00", fora: [] }, { agora: "01:00" }]) {
+      const r = await rodar({ familia, dados });
+      assert.ok(r.linhas.length > 0, familia);
+      assert.ok(!r.linhas.some((l) => /undefined|NaN/.test(l)), `${familia}: ${r.linhas.join(" | ")}`);
+      if (familia !== "accessoryCircular") assert.ok(r.linhas.join(" ").includes("—"), familia);
+    }
   }
 });

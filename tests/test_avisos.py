@@ -122,11 +122,9 @@ class TestAvisos(unittest.TestCase):
                 self.assertEqual(len(self.rodar(minuto=0, estado=estado)), 1)
                 self.assertFalse(os.path.exists(os.path.join(self.chamadas, "lxc-attach")))
 
-    @unittest.expectedFailure
     def test_oracle_sem_log_de_avisos(self):
-        # BUG (08/12/2026): o `exit 0` da 1ª linha (sem /var/log/homelab-avisos.log) sai do script inteiro, então o
-        # status do caçador Oracle também deixa de ir ao painel. Neste homelab o log sempre existe; numa instalação
-        # nova (docs/INSTALAR.md) o quadro ORACLE ARM fica vazio até o primeiro aviso do host.
+        # Corrigido na v1.3.4: sem /var/log/homelab-avisos.log (instalação nova) só a parte dos avisos é pulada; o
+        # status do caçador Oracle continua indo ao painel.
         envios = self.rodar(minuto=0)
         self.assertEqual([a[-1] for a, _ in envios], ["http://10.0.77.38:8099/oracle"])
 

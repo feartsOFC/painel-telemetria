@@ -2,6 +2,22 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.3.4] — 08/12/2026
+
+### Corrigido
+- Quadro ORACLE ARM: numa instalação nova, sem `/var/log/homelab-avisos.log`, `homelab-painel-avisos.sh` saía antes
+  de mandar o status do caçador Oracle e o quadro ficava vazio. Agora só a parte da faixa LOG é pulada.
+- ASF: uma licença gravada no mesmo segundo da leitura anterior era contada duas vezes em "licenças hoje". O estado
+  no CT200 guarda quantas licenças daquele segundo já contaram (`no_corte`); as gravadas depois, no mesmo segundo,
+  continuam contando.
+- Coleta dos extras: um cache em `/var/lib/homelab-painel/extras-cache.json` que é JSON válido mas fora do formato
+  (lista, `null`, entrada que não é objeto) derrubava a coleta e o painel ficava sem Kuma/Speedtest/Lucky/ASF.
+  Agora é ignorado, como o cache corrompido.
+- Widget do iPhone na tela bloqueada: se a resposta viesse sem `host` ou `internet`, o widget dava erro; agora
+  mostra "—" no lugar do número. Para valer no iPhone, cole de novo o `widget.js` no Scriptable.
+- Os 4 testes que estavam como falha esperada na v1.3.3 passam de verdade (mais um teste: licença nova no mesmo
+  segundo do corte ainda conta).
+
 ## [1.3.3] — 08/12/2026
 
 ### Novo

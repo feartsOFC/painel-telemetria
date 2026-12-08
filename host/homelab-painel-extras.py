@@ -81,13 +81,21 @@ if est.get("dia") != hoje:
     est = {"dia": hoje, "desde": hoje + "T00:00:00", "ids": [], "licencas": 0}
 log = subprocess.run(["docker", "logs", "asf", "--since", est["desde"]], capture_output=True, text=True, timeout=30)
 ids = set(est["ids"])
+# O corte vai só até o segundo e o docker devolve o segundo do corte inteiro: "no_corte" guarda quantas licenças
+# daquele segundo já foram contadas, para não contar de novo (e ainda contar as gravadas depois no mesmo segundo).
+corte = est["desde"].replace("T", " ")
+ja, vistas = est.get("no_corte", 0), {}
 for l in (log.stdout + log.stderr).splitlines():
-    if "ClaimFreeApp()" in l and "Status: OK" in l and l[:19] >= est["desde"].replace("T", " "):
+    if "ClaimFreeApp()" in l and "Status: OK" in l and l[:19] >= corte and re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", l):
         m = re.search(r"ClaimFreeApp\(\) ID: (\S+)", l)
         if m:
+            vistas[l[:19]] = vistas.get(l[:19], 0) + 1
+            if l[:19] == corte and vistas[corte] <= ja:
+                continue
             ids.add(m.group(1))
             est["licencas"] += 1
-est.update(ids=sorted(ids), desde=agora.strftime("%Y-%m-%dT%H:%M:%S"))
+novo = max([agora.strftime("%Y-%m-%d %H:%M:%S")] + list(vistas))
+est.update(ids=sorted(ids), desde=novo.replace(" ", "T"), no_corte=vistas.get(novo, 0))
 tmp = EST + ".tmp"
 json.dump(est, open(tmp, "w"))
 import os
@@ -132,6 +140,11 @@ def coletar():
         cache = json.load(open(CACHE))
     except (OSError, ValueError):
         cache = {}
+    # JSON válido mas fora do formato (lista, null, entrada que não é objeto) = cache inválido, como o corrompido
+    if not isinstance(cache, dict):
+        cache = {}
+    cache = {k: v for k, v in cache.items() if isinstance(v, dict) and "valor" in v
+             and isinstance(v.get("em"), (int, float)) and not isinstance(v.get("em"), bool)}
     agora = time.time()
     tarefas = {"kuma": lambda: no_ct(205, KUMA), "speedtest": lambda: no_ct(208, SPEEDTEST),
                "lucky": lambda: no_ct(201, LUCKY), "asf": lambda: no_ct(200, ASF), "energia": energia}

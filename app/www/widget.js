@@ -114,13 +114,15 @@ async function montar() {
   // tela bloqueada
   if (fam.startsWith("accessory")) {
     if (!d) { texto(w, "HOMELAB: sem sinal", 12); return w; }
-    const ok = !(d.fora || []).length;
-    if (fam === "accessoryInline") { texto(w, ok ? `● NO AR · CPU ${d.host.cpu}%` : `● ${d.fora.length} FORA`, 12); return w; }
-    if (fam === "accessoryCircular") { texto(w, ok ? "OK" : String(d.fora.length), 18, Color.white(), "bold"); texto(w, ok ? "homelab" : "fora", 9); return w; }
-    texto(w, ok ? "● HOMELAB NO AR" : `● ${d.fora.length} FORA: ${d.fora.join(", ")}`, 12, Color.white(), "bold");
-    texto(w, `CPU ${d.host.cpu}% · RAM ${d.host.mem}%`, 11);
+    // JSON parcial (sem host/internet) mostra "—" no lugar do número, em vez de quebrar o widget
+    const fora = d.fora || [], h = d.host || {}, i = d.internet || {};
+    const ok = !fora.length;
+    if (fam === "accessoryInline") { texto(w, ok ? `● NO AR · CPU ${h.cpu ?? "—"}%` : `● ${fora.length} FORA`, 12); return w; }
+    if (fam === "accessoryCircular") { texto(w, ok ? "OK" : String(fora.length), 18, Color.white(), "bold"); texto(w, ok ? "homelab" : "fora", 9); return w; }
+    texto(w, ok ? "● HOMELAB NO AR" : `● ${fora.length} FORA: ${fora.join(", ")}`, 12, Color.white(), "bold");
+    texto(w, `CPU ${h.cpu ?? "—"}% · RAM ${h.mem ?? "—"}%`, 11);
     const dl = (d.downloads || [])[0];
-    texto(w, dl ? `↓ ${dl.nome} ${Math.round(dl.pct)}%` : `NET ↓${d.internet.down ?? "—"} Mbps`, 11);
+    texto(w, dl ? `↓ ${dl.nome} ${Math.round(dl.pct)}%` : `NET ↓${i.down ?? "—"} Mbps`, 11);
     return w;
   }
 
