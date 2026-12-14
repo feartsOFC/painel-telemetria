@@ -20,6 +20,8 @@ para o Scriptable.
   `.env` e entrega um JSON só (`/api/tudo`) que a página lê a cada 30 s.
 - **Cada coleta roda no seu ritmo** em segundo plano e guarda o último dado bom. Se uma fonte cai, só aquele
   quadro fica velho.
+- **Sem ninguém olhando, coleta devagar**: 10 min sem a página aberta, os coletores da rede local (serviços, rede,
+  downloads, logs, discos, cotações) passam para um ritmo de 2–15 min; o primeiro pedido da página acorda todos na hora.
 
 > **Só quer o visual?** A pasta [`estetica/`](estetica/) tem o CSS do estilo telemetria separado, com uma página de
 > exemplo e o guia de cores, fontes e componentes.

@@ -125,14 +125,41 @@ def guardar(chave, valor):
         estado[chave] = valor
 
 
-def em_loop(nome, func, intervalo):
+# Modo ocioso (14/12/2026): sem a página aberta (nenhum /api/tudo ou /api/economia há OCIOSO_APOS s), os coletores da
+# LAN rodam no ritmo "ocioso" (mais lento) em vez de consultar ~20 serviços a cada 30 s para ninguém ver. O primeiro
+# pedido da página acorda todos na hora; a página pega o dado novo na consulta seguinte (30 s). O widget do iPhone
+# não acorda nada (lê o último dado guardado, no máximo alguns minutos velho).
+OCIOSO_APOS = 600
+_ultimo_uso = 0.0  # time.monotonic() do último pedido da página
+_despertar = []    # um Event por coletor com ritmo ocioso
+
+
+def em_uso():
+    return time.monotonic() - _ultimo_uso < OCIOSO_APOS
+
+
+def marcar_uso():
+    global _ultimo_uso
+    estava_ocioso = not em_uso()
+    _ultimo_uso = time.monotonic()
+    if estava_ocioso:
+        for ev in _despertar:
+            ev.set()
+
+
+def em_loop(nome, func, intervalo, ocioso=None):
+    acordar = threading.Event()
+    if ocioso:
+        _despertar.append(acordar)
+
     def rodar():
         while True:
             try:
                 func()
             except Exception as e:
                 print(f"ERRO {nome}: {e}", flush=True)
-            time.sleep(intervalo)
+            acordar.clear()
+            acordar.wait(intervalo if not ocioso or em_uso() else ocioso)
     threading.Thread(target=rodar, daemon=True).start()
 
 
@@ -995,6 +1022,8 @@ class Handler(sp.Handler):
             q = urllib.parse.parse_qs(self.path.partition("?")[2])
             desde = int(q["desde"][0]) if q.get("desde", [""])[0].isdigit() else 0
             return self.enviar(200, json.dumps(claudinho_estado(desde)).encode(), "application/json")
+        if caminho in ("/api/tudo", "/api/economia"):
+            marcar_uso()
         if caminho == "/api/tudo":
             return self.enviar(200, json.dumps(tudo(), ensure_ascii=False).encode(), "application/json; charset=utf-8")
         if caminho == "/api/economia":
@@ -1035,15 +1064,16 @@ class Handler(sp.Handler):
 
 if __name__ == "__main__":
     threading.Thread(target=sp.ciclo, daemon=True).start()
-    em_loop("serviços", coletar_servicos, 30)
-    em_loop("proxmox", coletar_pve, 60)
-    em_loop("mídia", coletar_midia, 120)
+    # (nome, função, ritmo com a página aberta, ritmo ocioso) — ocioso = ninguém olhando há 10 min
+    em_loop("serviços", coletar_servicos, 30, 120)
+    em_loop("proxmox", coletar_pve, 60, 300)
+    em_loop("mídia", coletar_midia, 120, 600)
     em_loop("notícias", coletar_noticias, 900)
     em_loop("clima", coletar_clima, 900)
-    em_loop("discos", coletar_discos, 300)
-    em_loop("downloads", coletar_downloads, 20)
-    em_loop("rede", coletar_rede, 30)
-    em_loop("cotações", coletar_cotacoes, 300)
+    em_loop("discos", coletar_discos, 300, 900)  # SMART do HD e do SSD (smartctl no host)
+    em_loop("downloads", coletar_downloads, 20, 120)
+    em_loop("rede", coletar_rede, 30, 120)
+    em_loop("cotações", coletar_cotacoes, 300, 900)
     em_loop("histórico", coletar_historico, 3600)
     em_loop("indicadores", coletar_indicadores, 6 * 3600)
     em_loop("furia", coletar_furia, 270)  # + 31 s entre os 2 pedidos = ~5 min

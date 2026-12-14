@@ -4,7 +4,7 @@
 # Uso (no host Proxmox): bash sincronizar.sh
 set -eu
 cd "$(dirname "$0")"
-pct exec 207 -- tar -C /opt/homepage/sp -cf - --exclude=pve-root-ca.pem --exclude='*.bak' --exclude=__pycache__ . | tar -xf - -C app
+pct exec 207 -- tar -C /opt/homepage/sp -cf - --exclude=pve-root-ca.pem --exclude='*.bak' --exclude='*.bak-*' --exclude=__pycache__ . | tar -xf - -C app
 cp -p /usr/local/bin/homelab-painel-avisos.sh /usr/local/bin/homelab-painel-extras.py host/
 cp -p /etc/cron.d/homelab-painel host/homelab-painel.cron
 # Claudinho avulso (servido em assets.home para o Wake Center). Nomes das pessoas → exemplos: a lista

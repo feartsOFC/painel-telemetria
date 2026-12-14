@@ -2,6 +2,19 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.4.0] — 14/12/2026
+
+### Novo
+- **Modo ocioso**: com a página fechada há 10 min (nenhum `/api/tudo` ou `/api/economia`), os coletores da rede local
+  vão para um ritmo mais lento — serviços e rede 30 s → 2 min, downloads 20 s → 2 min, logs do Proxmox 1 → 5 min,
+  mídia 2 → 10 min, discos/SMART 5 → 15 min, cotações 5 → 15 min. O primeiro pedido da página acorda todos na hora
+  (dado novo em ~10 s; a página pega na consulta seguinte). O widget do iPhone não acorda nada: lê o último dado
+  guardado. Medido no CT207: 78 → 23 conexões por minuto para os serviços da casa sem ninguém olhando (−70%).
+  Notícias, clima, FURIA e indicadores continuam no ritmo de antes.
+
+### Mudou
+- `sincronizar.sh` não traz cópias de segurança `*.bak-*` da produção.
+
 ## [1.3.5] — 08/12/2026
 
 ### Novo

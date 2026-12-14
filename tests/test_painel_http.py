@@ -131,6 +131,60 @@ class TestApi(Servidor):
         self.assertFalse(e["fora"])
 
 
+class TestModoOcioso(Servidor):
+    """Sem a página aberta os coletores da LAN vão para o ritmo lento; o 1º pedido da página acorda todos (14/12/2026)."""
+    def setUp(self):
+        self._uso, self._desp = P._ultimo_uso, list(P._despertar)
+        P._despertar.clear()
+
+    def tearDown(self):
+        P._ultimo_uso = self._uso
+        P._despertar[:] = self._desp
+
+    def test_pagina_marca_uso_e_widget_nao(self):
+        P._ultimo_uso = 0.0
+        self.json("/api/widget")
+        self.assertFalse(P.em_uso())
+        self.json("/api/tudo")
+        self.assertTrue(P.em_uso())
+        P._ultimo_uso = 0.0
+        P.eco.update(ativos={}, sucesso=time.time())
+        self.json("/api/economia")
+        self.assertTrue(P.em_uso())
+
+    def test_ocioso_depois_de_10_min(self):
+        P._ultimo_uso = time.monotonic() - P.OCIOSO_APOS - 1
+        self.assertFalse(P.em_uso())
+
+    def test_ritmo_ocioso_e_despertar(self):
+        P._ultimo_uso = 0.0
+        rodadas = []
+
+        def conta():
+            rodadas.append(1)
+            if len(rodadas) >= 3:
+                raise SystemExit  # encerra a thread do laço (SystemExit não é pego pelo em_loop)
+        P.em_loop("teste", conta, 0.05, 30)
+        time.sleep(0.3)
+        self.assertEqual(len(rodadas), 1)      # ocioso: esperando 30 s
+        P.marcar_uso()                          # a página abriu: roda na hora e volta ao ritmo normal (0,05 s)
+        time.sleep(0.5)
+        self.assertEqual(len(rodadas), 3)
+
+    def test_sem_ritmo_ocioso_nao_desacelera(self):
+        P._ultimo_uso = 0.0
+        rodadas = []
+
+        def conta():
+            rodadas.append(1)
+            if len(rodadas) >= 3:
+                raise SystemExit  # encerra a thread do laço (SystemExit não é pego pelo em_loop)
+        P.em_loop("teste2", conta, 0.05)
+        time.sleep(0.5)
+        self.assertEqual(len(rodadas), 3)
+        self.assertEqual(P._despertar, [])
+
+
 class TestClaudinho(Servidor):
     def test_get_e_clique(self):
         P.claudinho.update(v=0, dia="", skin=None, eventos=[])
