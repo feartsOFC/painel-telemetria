@@ -2,6 +2,20 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.4.1] — 15/12/2026
+
+### Mudou
+- Uma leitura só da lista de CTs/VMs do Proxmox (`cluster/resources`) a cada ~30 s: os números do host e o quadro de
+  rede pediam a mesma lista separados. Com a página aberta, 4 → 2 pedidos por minuto ao Proxmox (medido no pveproxy
+  com uma cópia de teste); o `?type=vm` deixou de ser pedido. O "CT que mais usa a rede" passa a usar a hora da
+  leitura (que pode ter vindo dos números há alguns segundos) e não divide por zero se a mesma leitura vier duas vezes.
+- O Minerva é checado no máximo uma vez por minuto (antes, a cada ciclo de 30 s): o `/api/saude` dele soma o índice
+  de arquivos. Entre uma checagem e outra vale o último resultado, sem contar a falha duas vezes.
+- `docker-compose.yml`: healthcheck no `/saude` da porta 8099 (só diz se o processo está de pé).
+
+### Testes
+- Python: 164 → 169 (cache compartilhado, validade e erro; rede sem divisão por zero; Minerva 1 vez por minuto).
+
 ## [1.4.0] — 14/12/2026
 
 ### Novo

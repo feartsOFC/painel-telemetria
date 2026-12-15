@@ -182,6 +182,21 @@ def pve(caminho):
     return pedir("https://10.0.77.18:8006/api2/json/" + caminho, {"Authorization": tok}, ctx=PVE_TLS)["data"]
 
 
+# cluster/resources: numeros() (CTs, VMs, CPU e memória do host) e coletar_rede() (contadores de rede dos CTs) pediam
+# a mesma lista ao Proxmox, cada um a cada 30 s. Desde 15/12/2026 uma leitura serve os dois por até RECURSOS_VALIDADE s.
+RECURSOS_VALIDADE = 28
+_recursos = {"t": 0.0, "v": None}  # t = time.time() da leitura
+_trava_recursos = threading.Lock()
+
+
+def recursos_pve():
+    """(lista de cluster/resources, time.time() da leitura), reaproveitada por até RECURSOS_VALIDADE s."""
+    with _trava_recursos:
+        if _recursos["v"] is None or not 0 <= time.time() - _recursos["t"] < RECURSOS_VALIDADE:
+            _recursos.update(v=pve("cluster/resources"), t=time.time())
+        return _recursos["v"], _recursos["t"]
+
+
 def numeros():
     # 10 serviços, cada um com timeout de 8 s: em série, 2–3 travados passavam dos 30 s do ciclo e os números
     # atrasavam. Em paralelo desde 02/12/2026 (a ordem do resultado continua a mesma).
@@ -189,7 +204,7 @@ def numeros():
 
     def _t0():
         try:
-            rec = pve("cluster/resources")
+            rec, _ = recursos_pve()
             cts = [r for r in rec if r["type"] == "lxc"]
             vms = [r for r in rec if r["type"] == "qemu"]
             no = next(r for r in rec if r["type"] == "node")
@@ -329,6 +344,10 @@ def qbit(caminho):
 
 
 _falhas = {}  # nome -> falhas seguidas
+# Serviço cuja checagem custa mais que um GET simples: no máximo 1 vez a cada N s (os outros, a cada ciclo de 30 s);
+# entre uma e outra vale o último resultado. Minerva: /api/saude soma o índice de arquivos (15/12/2026: 2 → 1 por minuto).
+CHECAR_A_CADA = {"Minerva": 55}
+_ultima_checagem = {}  # nome -> (time.monotonic(), (ok, ms))
 
 
 def coletar_servicos():
@@ -336,7 +355,12 @@ def coletar_servicos():
     threads = []
     def um(s):
         status[s[0]] = checar(s[5])
+        if s[0] in CHECAR_A_CADA:
+            _ultima_checagem[s[0]] = (time.monotonic(), status[s[0]])
     for s in SERVICOS:
+        ant = _ultima_checagem.get(s[0])
+        if ant and time.monotonic() - ant[0] < CHECAR_A_CADA.get(s[0], 0):
+            continue  # vale o resultado anterior (e não conta falha de novo)
         t = threading.Thread(target=um, args=(s,))
         t.start()
         threads.append(t)
@@ -347,8 +371,14 @@ def coletar_servicos():
         bk = estado["backup"]
     lista = {}
     for nome, desc, grupo, link, link_ip, url in SERVICOS:
-        ok, ms = status.get(nome, (False, 0))
-        _falhas[nome] = 0 if ok else _falhas.get(nome, 0) + 1
+        if nome in status:
+            ok, ms = status[nome]
+            _falhas[nome] = 0 if ok else _falhas.get(nome, 0) + 1
+        elif nome in _ultima_checagem:
+            ok, ms = _ultima_checagem[nome][1]
+        else:  # a thread não voltou a tempo
+            ok, ms = False, 0
+            _falhas[nome] = _falhas.get(nome, 0) + 1
         ct = CT_DO_IP.get(urllib.parse.urlsplit(url).hostname)
         # sem resposta: 1ª falha não conta (soluço); durante o backup fica amarelo em vez de vermelho
         if ok:
@@ -569,9 +599,12 @@ def coletar_rede():
     # (diferença dos contadores netin/netout de cada CT entre duas leituras)
     serie = [{"t": p["time"], "down": round(p["netin"] * 8 / 1e6, 2), "up": round(p["netout"] * 8 / 1e6, 2)}
              for p in pve("nodes/prox/rrddata?timeframe=hour&cf=AVERAGE") if p.get("netin") is not None]
-    agora = time.time()
+    rec, agora = recursos_pve()  # agora = hora da leitura (pode ter vindo do numeros() há alguns segundos)
     contadores = {str(r["vmid"]): (r.get("netin") or 0, r.get("netout") or 0)
-                  for r in pve("cluster/resources?type=vm") if r.get("status") == "running"}
+                  for r in rec if r.get("type") in ("lxc", "qemu") and r.get("status") == "running"}
+    if _rede_antes and agora - _rede_antes["t"] < 1:  # mesma leitura de antes (acordou cedo): mantém o top anterior
+        guardar("rede", {"serie": serie[-60:], "top": _rede_antes.get("top")})
+        return
     top = None
     if _rede_antes:
         passou = agora - _rede_antes["t"]
@@ -583,7 +616,7 @@ def coletar_rede():
         if taxas:
             v, i, o = max(taxas, key=lambda x: x[1] + x[2])
             top = {"ct": v, "nome": NOMES_CT.get(v, v), "down": round(i, 2), "up": round(o, 2)}
-    _rede_antes.update(t=agora, c=contadores)
+    _rede_antes.update(t=agora, c=contadores, top=top)
     guardar("rede", {"serie": serie[-60:], "top": top})
 
 

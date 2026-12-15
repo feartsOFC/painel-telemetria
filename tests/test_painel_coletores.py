@@ -66,6 +66,9 @@ class Base(unittest.TestCase):
         self._estado = copy.deepcopy(P.estado)
         self._eco = copy.deepcopy(P.eco)
         self._furia = copy.deepcopy(P.furia)
+        P._recursos.update(v=None, t=0.0)  # cache do cluster/resources e checagens espaçadas não passam de um teste a outro
+        P._ultima_checagem.clear()
+        self.addCleanup(lambda: (P._recursos.update(v=None, t=0.0), P._ultima_checagem.clear()))
         self.saida = io.StringIO()
         r = contextlib.redirect_stdout(self.saida)
         r.__enter__()
@@ -390,6 +393,43 @@ class TestNumeros(Base):
         self.assertEqual(len(n), 9)
 
 
+class TestRecursosPve(Base):
+    def test_uma_leitura_serve_numeros_e_rede(self):
+        pedidos = []
+
+        def pve(c):
+            pedidos.append(c)
+            if c.startswith("nodes/prox/rrddata"):
+                return []
+            if c == "cluster/resources":
+                return [{"type": "node", "cpu": 0.1, "mem": 1, "maxmem": 4},
+                        {"type": "lxc", "vmid": 200, "status": "running", "netin": 5, "netout": 5}]
+            return []
+        with mock.patch.object(P, "pve", pve), mock.patch.object(P, "pihole", side_effect=ValueError), \
+                mock.patch.object(P, "qbit", side_effect=ValueError), mock.patch.object(P, "pedir", side_effect=ValueError):
+            n, host = P.numeros()
+            P.coletar_rede()
+        self.assertEqual(pedidos.count("cluster/resources"), 1)
+        self.assertFalse([c for c in pedidos if "type=vm" in c])
+        self.assertEqual((n["Proxmox"], host["cts"]), ("1/1|CTs", 1))
+
+    def test_vence_e_pede_de_novo(self):
+        with mock.patch.object(P, "pve", return_value=[1]) as pve:
+            P.recursos_pve(); P.recursos_pve()
+            self.assertEqual(pve.call_count, 1)
+            P._recursos["t"] -= P.RECURSOS_VALIDADE
+            P.recursos_pve()
+            self.assertEqual(pve.call_count, 2)
+            P._recursos["t"] += 3600  # relógio voltou: não confia no cache
+            P.recursos_pve()
+            self.assertEqual(pve.call_count, 3)
+
+    def test_erro_nao_guarda(self):
+        with mock.patch.object(P, "pve", side_effect=socket.timeout("timed out")), self.assertRaises(socket.timeout):
+            P.recursos_pve()
+        self.assertIsNone(P._recursos["v"])
+
+
 class TestColetarServicos(Base):
     def setUp(self):
         super().setUp()
@@ -430,6 +470,25 @@ class TestColetarServicos(Base):
         self.assertEqual((s["Jellyfin"]["situacao"], s["Jellyfin"]["motivo"]), ("backup", "CT206 em backup"))
         self.assertEqual((s["Grafana"]["situacao"], s["Grafana"]["motivo"]), ("backup", "lento pelo backup"))
         self.assertTrue(s["Jellyfin"]["ok"])
+
+    def test_minerva_no_maximo_uma_vez_por_minuto(self):
+        urls = []
+        minerva = next(s[5] for s in P.SERVICOS if s[0] == "Minerva")
+
+        def checar(url):
+            urls.append(url)
+            return (url != minerva, 12)  # Minerva fora
+        with mock.patch.object(P, "checar", checar), mock.patch.object(P, "numeros", return_value=({}, {})):
+            P.coletar_servicos()
+            P.coletar_servicos()  # 2º ciclo, 30 s depois: usa o resultado anterior e não conta falha de novo
+            self.assertEqual(urls.count(minerva), 1)
+            self.assertEqual(len(urls), 2 * len(P.SERVICOS) - 1)
+            self.assertEqual((P._falhas["Minerva"], P.estado["servicos"]["Minerva"]["situacao"]), (1, "ok"))
+            ant = P._ultima_checagem["Minerva"]
+            P._ultima_checagem["Minerva"] = (ant[0] - P.CHECAR_A_CADA["Minerva"], ant[1])
+            P.coletar_servicos()
+        self.assertEqual(urls.count(minerva), 2)
+        self.assertEqual((P._falhas["Minerva"], P.estado["servicos"]["Minerva"]["situacao"]), (2, "off"))
 
     def test_sem_host_mantem_o_anterior(self):
         P.estado["host"] = {"cpu": 99}
@@ -609,8 +668,10 @@ class TestColetarRede(Base):
 
     def rodar(self, contadores):
         rrd = [{"time": 1, "netin": 125000, "netout": 12500}, {"time": 2}] + [{"time": i, "netin": 0, "netout": 0} for i in range(3, 80)]
-        recursos = [{"vmid": v, "status": "running", "netin": i, "netout": o} for v, (i, o) in contadores.items()]
-        recursos.append({"vmid": 103, "status": "stopped", "netin": 1, "netout": 1})
+        recursos = [{"type": "lxc", "vmid": v, "status": "running", "netin": i, "netout": o} for v, (i, o) in contadores.items()]
+        recursos.append({"type": "qemu", "vmid": 103, "status": "stopped", "netin": 1, "netout": 1})
+        recursos.append({"type": "node", "node": "prox", "status": "online", "netin": 9, "netout": 9})
+        P._recursos.update(v=None, t=0.0)  # leitura nova a cada rodada
 
         def pve(c):
             return rrd if c.startswith("nodes/prox/rrddata") else recursos
@@ -626,6 +687,16 @@ class TestColetarRede(Base):
         r = self.rodar({200: (1250000, 0), 206: (500, 0)})  # 206 zerou o contador (reiniciou): fica de fora
         self.assertEqual((r["top"]["ct"], r["top"]["nome"]), ("200", "asf"))
         self.assertAlmostEqual(r["top"]["down"], 1.0, delta=0.05)
+
+    def test_mesma_leitura_mantem_o_top(self):
+        self.rodar({200: (0, 0)})
+        P._rede_antes["t"] -= 10
+        primeiro = self.rodar({200: (1250000, 0)})["top"]
+        self.assertEqual(primeiro["ct"], "200")
+        # acordou antes da validade do cache: mesma leitura → sem divisão por zero, top de antes
+        with mock.patch.object(P, "pve", lambda c: [] if "rrd" in c else self.fail("não devia pedir de novo")):
+            P.coletar_rede()
+        self.assertEqual(P.estado["rede"]["top"], primeiro)
 
     def test_rrd_vira_mbps(self):
         P._rede_antes.clear()

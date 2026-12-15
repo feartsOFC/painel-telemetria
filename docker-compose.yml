@@ -16,6 +16,12 @@ services:
     volumes:
       - ./app:/app:ro
       - ./dados:/dados   # gravável: conta de pedidos da Cito (placar ao vivo), sobrevive a reinício
+    healthcheck:       # /saude (8099) responde 200 enquanto o processo está de pé; o "ok" das fontes vai no corpo
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8099/saude"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     logging:
       driver: json-file
       options: { max-size: "5m", max-file: "2" }
