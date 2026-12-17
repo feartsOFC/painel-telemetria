@@ -64,6 +64,7 @@ SERVICOS = [
     ("Apto 19", "Planta 3D · CT204", "Bots e páginas", "https://apto19.home", "http://10.0.77.34:8091", "http://10.0.77.34:8091"),
     ("Mapa", "IPs, portas e serviços · CT204", "Bots e páginas", "https://mapa.home", "http://10.0.77.34:8092", "http://10.0.77.34:8092"),
     ("Comparativo", "iMac × Xeon 2680 v4 · CT204", "Bots e páginas", "https://comparativo.home", "http://10.0.77.34/comparativo/", "http://10.0.77.34/comparativo/"),
+    ("Celular", "Testes do suporte remoto · CT204", "Bots e páginas", "https://celular.home", "http://10.0.77.34/celular/", "http://10.0.77.34/celular/"),
 ]
 GRUPOS = ["Infraestrutura", "Monitoramento", "Mídia", "Bots e páginas"]
 NOTICIAS = [("TECNOBLOG", "https://tecnoblog.net/feed/"), ("G1 SP", "https://g1.globo.com/rss/g1/sao-paulo/")]

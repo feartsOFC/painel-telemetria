@@ -2,6 +2,12 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.4.2] — 17/12/2026
+
+### Mudou
+- Card novo "Celular" no grupo "Bots e páginas": página estática com os testes do suporte remoto ao celular
+  (`celular.home`, também por IP em `/celular/`).
+
 ## [1.4.1] — 15/12/2026
 
 ### Mudou
