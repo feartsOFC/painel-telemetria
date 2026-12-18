@@ -56,6 +56,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+<!-- kit de interações do homelab v1.1.1 (cópia em www/, para o repositório rodar fora do homelab). O CSS entra por fetch,
+     antes do <style> da página (que pode ajustar o kit): o /www/ do painel.py não serve .css com o tipo text/css -->
+<script>fetch("/www/interacoes.css?v=1.1.1").then((r) => (r.ok ? r.text() : "")).then((css) => { if (!css) return; const s = document.createElement("style"); s.id = "ix-kit"; s.textContent = css; document.head.insertBefore(s, document.querySelector("head > style")); }).catch(() => {});</script>
+<script src="/www/interacoes.js?v=1.1.1" defer></script>
 <style>
 /* HOMELAB // TELEMETRIA — painel do homelab (2026-10-16). Estilo "telemetria": grafite, fonte mono, grade de linhas
    finas, cantos em colchete; verde = no ar, vermelho = alerta. Dados de /api/tudo (servidor painel.py). */
@@ -82,7 +86,7 @@ a:focus-visible, input:focus-visible { outline: 1px solid var(--verde); outline-
 .rot b::before { content: "▮ "; color: var(--verde); }
 
 /* barra superior */
-.barra { display: grid; grid-template-columns: auto auto auto 1fr auto auto; align-items: center; gap: 18px; padding: 8px 14px; }
+.barra { display: grid; grid-template-columns: auto auto auto 1fr auto 214px; align-items: center; gap: 18px; padding: 8px 14px; }
 .barra h1 { margin: 0; font-family: var(--grot); font-stretch: 125%; font-weight: 900; font-size: 22px; letter-spacing: -.01em; line-height: 1; }
 .barra .sub { color: var(--vermelho); font-size: 10px; }
 .barra .info { color: var(--apagado); font-size: 11px; white-space: nowrap; display: flex; gap: .6em; min-width: 0; }
@@ -93,10 +97,11 @@ a:focus-visible, input:focus-visible { outline: 1px solid var(--verde); outline-
 .barra .info b { color: var(--texto); font-weight: 600; }
 .relogio { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .relogio small { color: var(--apagado); font-size: 13px; }
-.busca { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--linha); }
-.busca span { color: var(--verde); }
-.busca input { background: transparent; border: 0; color: var(--texto); font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 5px 0; width: 200px; outline: 0; caret-color: var(--verde); }
-.busca:focus-within { border-bottom-color: var(--verde); }
+/* busca (kit IX, regra 8 · search expand): fechada fica só o ">"; abre no clique ou com a tecla "/"; Enter busca no Google.
+   A coluna da barra tem a largura da busca aberta, então abrir e fechar não empurra o relógio */
+.busca { --ix-busca-larg: 214px; height: 28px; border-radius: 0; background: transparent; justify-self: end; }
+.busca > button { width: 26px; height: 26px; color: var(--verde); font: 700 13px var(--mono); }
+.busca input { color: var(--texto); font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; caret-color: var(--verde); }
 
 /* abas (PC e iPad): PAINEL | ECONOMIA; #economia no endereço abre direto na economia. No iPhone deitado a economia é a 4ª tela do carrossel */
 .abas { display: flex; gap: 2px; }
@@ -104,6 +109,12 @@ a:focus-visible, input:focus-visible { outline: 1px solid var(--verde); outline-
 .abas button:hover { color: var(--texto); border-color: #3a3a3a; }
 .abas button[aria-selected="true"] { color: #0a0a0a; background: var(--verde); border-color: var(--verde); }
 .celular-deitado .abas { display: none; }
+/* abas e 1D/1M/1A (kit IX, regra 4 · tap pill glide): o fundo do ativo vira uma marca que desliza; cantos retos */
+.abas.ix-pilulas, .faixas-eco.ix-pilulas { --ix-pilula-raio: 0; }
+/* esqueleto do 1º carregamento (kit IX, regra 5); nas grades, sem a margem de pilha do kit */
+:is(.medidores, .ch, .fu-lista, .grupos, .cotas, .ind) > .ix-esqueleto { margin-top: 0; }
+.medidores > .ix-esqueleto.anel-e { aspect-ratio: 1; border-radius: 50%; }
+.medidores > .ix-esqueleto.largo { grid-column: 1 / -1; }
 
 /* linha de cima */
 .topo { display: grid; grid-template-columns: 1.15fr 1.25fr 1.6fr; gap: var(--gap); }
@@ -733,8 +744,8 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
 @keyframes fatia2 { 0% { clip-path: inset(65% 0 10% 0); } 50% { clip-path: inset(5% 0 80% 0); transform: translate(-6px, 0); } 100% { clip-path: inset(35% 0 45% 0); transform: translate(3px, 0); } }
 @keyframes pisca-ruido { 0%, 100% { opacity: 0; } 33% { opacity: 1; transform: translateY(-8%); } 66% { opacity: .6; transform: translateY(12%); } }
 
-@media (max-width: 1180px) { .topo { grid-template-columns: 1fr 1fr; } .cidade { grid-column: 1 / -1; } .grupos { grid-template-columns: 1fr 1fr; } .barra { grid-template-columns: auto 1fr auto auto; } .barra .info, .barra .sub { display: none; } }
-@media (max-width: 640px) { .topo, .grupos { grid-template-columns: 1fr; } .cidade { grid-template-columns: 1fr; grid-template-rows: auto; } .transito { grid-row: auto; } .barra { grid-template-columns: 1fr auto; } .abas { grid-column: 1 / -1; order: 9; } .busca { grid-column: 1 / -1; } .busca input { width: 100%; } .estado h2 { font-size: 54px; } .radar { width: 84px; height: 84px; } }
+@media (max-width: 1180px) { .topo { grid-template-columns: 1fr 1fr; } .cidade { grid-column: 1 / -1; } .grupos { grid-template-columns: 1fr 1fr; } .barra { grid-template-columns: auto 1fr auto 214px; } .barra .info, .barra .sub { display: none; } }
+@media (max-width: 640px) { .topo, .grupos { grid-template-columns: 1fr; } .cidade { grid-template-columns: 1fr; grid-template-rows: auto; } .transito { grid-row: auto; } .barra { grid-template-columns: 1fr auto; } .abas { grid-column: 1 / -1; order: 9; } .busca { grid-column: 1 / -1; justify-self: start; --ix-busca-larg: 100%; height: 27px; } .estado h2 { font-size: 54px; } .radar { width: 84px; height: 84px; } }
 @media (max-width: 1180px) { .extras { grid-template-columns: 1fr 1fr; } .chave { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .extras { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -745,15 +756,15 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
 <main class="hud">
   <header class="p barra liga">
     <h1>HOMELAB</h1><span class="sub">// PROXMOX 10.0.77.18</span>
-    <nav class="abas" role="tablist" aria-label="Telas do painel"><button type="button" role="tab" data-aba="painel" aria-selected="true">PAINEL</button><button type="button" role="tab" data-aba="eco" aria-selected="false">ECONOMIA</button></nav>
+    <nav class="abas ix-pilulas" data-ix-pilula="cheia" role="tablist" aria-label="Telas do painel"><button type="button" role="tab" data-aba="painel" aria-selected="true">PAINEL</button><button type="button" role="tab" data-aba="eco" aria-selected="false">ECONOMIA</button></nav>
     <span class="info" id="info">—</span>
     <span class="relogio" id="relogio">--:--<small>:--</small></span>
-    <form class="busca" action="https://www.google.com/search" target="_blank"><span>&gt;</span><input name="q" placeholder="BUSCAR NO GOOGLE_" autocomplete="off" aria-label="Buscar no Google"></form>
+    <form class="busca ix-busca" action="https://www.google.com/search" target="_blank"><button type="button" aria-label="Abrir a busca">&gt;</button><input name="q" placeholder="BUSCAR NO GOOGLE_" autocomplete="off" aria-label="Buscar no Google"></form>
   </header>
   <section class="topo">
     <div class="p estado liga" style="--i:1"><div class="rot"><b>ESTADO GERAL</b><span id="qtd">— SERVIÇOS</span></div>
       <h2 id="manchete" data-t="">—</h2><div class="radar" id="radar"></div><p id="sub">Conectando ao servidor…</p></div>
-    <div class="p medidores liga" style="--i:2" id="medidores"><div class="rot"><b>HOST</b><span>IMAC · PVE</span></div></div>
+    <div class="p medidores liga" style="--i:2" id="medidores"><div class="rot"><b>HOST</b><span>IMAC · PVE</span></div><i class="ix-esqueleto anel-e" data-de="tudo"></i><i class="ix-esqueleto anel-e" data-de="tudo"></i><i class="ix-esqueleto anel-e" data-de="tudo"></i><i class="ix-esqueleto anel-e" data-de="tudo"></i><i class="ix-esqueleto largo" data-de="tudo" style="height:30px"></i><i class="ix-esqueleto largo" data-de="tudo" style="height:24px"></i><i class="ix-esqueleto largo" data-de="tudo" style="height:50px"></i></div>
     <div class="p cidade liga" style="--i:3"><div class="rot"><b>SÃO PAULO</b><span id="sp-hora">AGORA</span></div>
       <div class="mini transito"><div class="k"><span>TRÂNSITO</span><span id="tr-fonte">CET</span></div><div class="v" id="tr-total">—</div><div class="blocos" id="tr-reg"></div></div>
       <div class="mini"><div class="k"><span>METRÔ</span><span id="mt-res">—</span></div><div class="linhas" id="mt-lin"></div><div class="t" id="rodizio">—</div></div>
@@ -761,27 +772,27 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
     </div>
   </section>
   <section class="extras">
-    <div class="p chave liga" style="--i:4"><div class="rot"><b id="ch-titulo">CHAVE</b><span id="ch-fase">LIQUIPEDIA</span></div><div class="ch" id="ch-corpo"></div></div>
-    <div class="p discos liga" style="--i:5"><div class="rot"><b>DISCOS</b><span id="dc-saude">SMART</span></div><div class="dc-lista" id="dc-lista"></div></div>
-    <div class="p internet liga" style="--i:6"><div class="rot"><b>INTERNET</b><span id="st-quando">SPEEDTEST</span></div><div id="st-corpo"></div></div>
-    <div class="p furia liga" style="--i:7"><div class="rot"><b>FURIA · CS2</b><span id="fu-estado">LIQUIPEDIA</span></div><div class="fu-lista" id="fu-corpo"></div></div>
-    <div class="p asf liga" style="--i:8"><div class="rot"><b>ASF</b><span>CT200</span></div><div id="asf-corpo"></div></div>
+    <div class="p chave liga" style="--i:4"><div class="rot"><b id="ch-titulo">CHAVE</b><span id="ch-fase">LIQUIPEDIA</span></div><div class="ch" id="ch-corpo"><i class="ix-esqueleto" data-de="tudo" style="height:16px"></i></div></div>
+    <div class="p discos liga" style="--i:5"><div class="rot"><b>DISCOS</b><span id="dc-saude">SMART</span></div><div class="dc-lista" id="dc-lista"><i class="ix-esqueleto" data-de="tudo" style="height:25px"></i><i class="ix-esqueleto" data-de="tudo" style="height:25px"></i><i class="ix-esqueleto" data-de="tudo" style="height:25px"></i></div></div>
+    <div class="p internet liga" style="--i:6"><div class="rot"><b>INTERNET</b><span id="st-quando">SPEEDTEST</span></div><div id="st-corpo"><i class="ix-esqueleto" data-de="tudo" style="height:42px"></i><i class="ix-esqueleto" data-de="tudo" style="height:46px"></i><i class="ix-esqueleto" data-de="tudo" style="height:62px"></i></div></div>
+    <div class="p furia liga" style="--i:7"><div class="rot"><b>FURIA · CS2</b><span id="fu-estado">LIQUIPEDIA</span></div><div class="fu-lista" id="fu-corpo"><i class="ix-esqueleto" data-de="tudo" style="height:16px"></i><i class="ix-esqueleto" data-de="tudo" style="height:16px"></i></div></div>
+    <div class="p asf liga" style="--i:8"><div class="rot"><b>ASF</b><span>CT200</span></div><div id="asf-corpo"><i class="ix-esqueleto" data-de="tudo" style="height:46px"></i><i class="ix-esqueleto" data-de="tudo" style="height:46px"></i></div></div>
   </section>
-  <section class="grupos" id="grupos"></section>
+  <section class="grupos" id="grupos"><i class="ix-esqueleto" data-de="tudo" style="height:292px"></i><i class="ix-esqueleto" data-de="tudo" style="height:450px"></i><i class="ix-esqueleto" data-de="tudo" style="height:526px"></i><i class="ix-esqueleto" data-de="tudo" style="height:403px"></i></section>
   <section class="eco" id="eco">
-    <div class="cotas" id="cotas"></div>
+    <div class="cotas" id="cotas"><i class="ix-esqueleto" data-de="eco" style="height:128px"></i><i class="ix-esqueleto" data-de="eco" style="height:128px"></i><i class="ix-esqueleto" data-de="eco" style="height:128px"></i><i class="ix-esqueleto" data-de="eco" style="height:128px"></i><i class="ix-esqueleto" data-de="eco" style="height:128px"></i><i class="ix-esqueleto" data-de="eco" style="height:128px"></i><i class="ix-esqueleto" data-de="eco" style="height:128px"></i></div>
     <div class="eco-graficos">
-      <div class="p"><div class="rot"><b>DÓLAR · R$</b><span class="faixas-eco"></span></div><div class="gr-topo" id="gd-topo"></div><div class="gr" id="g-dolar"></div></div>
-      <div class="p"><div class="rot"><b>IBOVESPA × S&amp;P 500 · VARIAÇÃO</b><span class="faixas-eco"></span></div><div class="gr-topo" id="gb-topo"></div><div class="gr" id="g-bolsas"></div></div>
+      <div class="p"><div class="rot"><b>DÓLAR · R$</b><span class="faixas-eco ix-pilulas"></span></div><div class="gr-topo" id="gd-topo"></div><div class="gr" id="g-dolar"></div></div>
+      <div class="p"><div class="rot"><b>IBOVESPA × S&amp;P 500 · VARIAÇÃO</b><span class="faixas-eco ix-pilulas"></span></div><div class="gr-topo" id="gb-topo"></div><div class="gr" id="g-bolsas"></div></div>
     </div>
     <div class="eco-baixo">
-      <div class="p"><div class="rot"><b>JUROS E INFLAÇÃO</b><span>BANCO CENTRAL</span></div><div class="ind" id="ind"></div></div>
-      <div class="p"><div class="rot"><b>PREGÕES</b><span>HORÁRIO DE BRASÍLIA</span></div><div id="pregoes"></div></div>
-      <div class="p ranking"><div class="rot"><b>VARIAÇÃO HOJE</b><span id="eco-fonte">YAHOO FINANCE</span></div><div id="ranking"></div></div>
+      <div class="p"><div class="rot"><b>JUROS E INFLAÇÃO</b><span>BANCO CENTRAL</span></div><div class="ind" id="ind"><i class="ix-esqueleto" data-de="eco" style="height:68px"></i><i class="ix-esqueleto" data-de="eco" style="height:68px"></i><i class="ix-esqueleto" data-de="eco" style="height:68px"></i><i class="ix-esqueleto" data-de="eco" style="height:68px"></i></div></div>
+      <div class="p"><div class="rot"><b>PREGÕES</b><span>HORÁRIO DE BRASÍLIA</span></div><div id="pregoes"><i class="ix-esqueleto" data-de="eco" style="height:68px"></i><i class="ix-esqueleto" data-de="eco" style="height:68px"></i></div></div>
+      <div class="p ranking"><div class="rot"><b>VARIAÇÃO HOJE</b><span id="eco-fonte">YAHOO FINANCE</span></div><div id="ranking"><i class="ix-esqueleto" data-de="eco" style="height:20px"></i><i class="ix-esqueleto" data-de="eco" style="height:20px"></i><i class="ix-esqueleto" data-de="eco" style="height:20px"></i><i class="ix-esqueleto" data-de="eco" style="height:20px"></i><i class="ix-esqueleto" data-de="eco" style="height:20px"></i></div></div>
     </div>
   </section>
 </main>
-<div class="paginas"><span class="tracos" id="tracos" aria-hidden="true"><i></i><i></i><i></i><i></i></span><button type="button" id="giro"></button></div>
+<div class="paginas"><span class="tracos" id="tracos" aria-hidden="true"><i></i><i></i><i></i><i></i></span><button type="button" id="giro" data-ix-amassa></button></div>
 <div class="faixa baixo"><div class="trilho"><b>NOTÍCIAS</b><div class="rolo" id="noticias" style="--tempo:150s"></div></div></div>
 <div class="ruido"></div>
 <div class="flash" id="flash"></div>
@@ -1250,7 +1261,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
     const ultimoG = Math.max(0, d.grupos.findIndex((g) => g.nome === "Monitoramento"));  // a Oracle fica embaixo dela (longe do Claudinho)
     const html = d.grupos.map((g, gi) => `${gi === ultimoG ? `<div class="coluna">` : ""}<div class="p grupo" style="--i:${4 + gi}"><div class="rot"><b>${esc(g.nome.toUpperCase())}</b><span>${String(g.itens.length).padStart(2, "0")}</span></div>${g.itens.map((s) => {
       const sit = s.situacao || (s.ok ? "ok" : "off");
-      return `<a class="svc ${sit === "off" ? "off" : sit === "backup" ? "bk" : ""}" href="${esc(porIP ? s.link_ip : s.link)}" target="_blank" rel="noopener noreferrer"><span class="pt" style="--d:${(k++ * 0.37 % 2.6).toFixed(2)}s"></span><span class="n">${esc(s.nome)}<small>${descSvc(s.desc)}</small><small class="end">${esc(endereco(s))}</small></span><span class="num" data-s="${esc(s.nome)}"></span><span class="seta">↗</span></a>`;
+      return `<a class="svc ${sit === "off" ? "off" : sit === "backup" ? "bk" : ""}" data-ix-inclina href="${esc(porIP ? s.link_ip : s.link)}" target="_blank" rel="noopener noreferrer"><span class="pt" style="--d:${(k++ * 0.37 % 2.6).toFixed(2)}s"></span><span class="n">${esc(s.nome)}<small>${descSvc(s.desc)}</small><small class="end">${esc(endereco(s))}</small></span><span class="num" data-s="${esc(s.nome)}"></span><span class="seta">↗</span></a>`;
     }).join("")}</div>${gi === ultimoG ? `<div class="p oracle" style="--i:${5 + gi}"><div class="rot"><b>ORACLE ARM</b><span>CT209 · CAÇADOR</span></div><div class="oc" id="oracle-corpo"></div></div></div>` : ""}`).join("");
     if (ultimo.grupos !== html) {
       const primeira = !ultimo.grupos;
@@ -1419,12 +1430,25 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
 
   // aba/app em segundo plano: não consulta nada (bateria do iPhone/iPad); ao voltar, atualiza na hora (02/12/2026)
   const escondida = () => document.visibilityState === "hidden";
+  // 1º carregamento (kit IX, regra 5 · skeleton handoff): os esqueletos marcados com data-de="<fonte>" saem e o conteúdo
+  // entra; depois disso as atualizações periódicas seguem trocando só o que mudou, sem esqueleto e sem piscar
+  function entregarPrimeira(fonte, desenha) {
+    const esq = document.querySelectorAll(`.ix-esqueleto[data-de="${fonte}"]`);
+    if (!esq.length) return desenha();
+    esq.forEach((s) => s.removeAttribute("data-de"));
+    const caixas = [...new Set([...esq].map((s) => s.parentElement))];
+    const limpa = (c) => c.querySelectorAll(".ix-esqueleto").forEach((s) => s.remove());
+    if (!window.IX || !IX.entregar) { try { desenha(); } finally { caixas.forEach(limpa); } return; }
+    // o kit espera o esqueleto sumir e troca uma caixa por vez: a 1ª desenha tudo, as outras só limpam e animam
+    caixas.forEach((c, i) => IX.entregar(c, () => { try { if (i === 0) desenha(); } finally { limpa(c); } }));
+  }
   async function atualizar() {
     if (escondida()) return;
     try {
       const r = await fetch("/api/tudo", { cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
-      desenhar(await r.json());
+      const d = await r.json();
+      entregarPrimeira("tudo", () => desenhar(d));
       document.body.classList.remove("sem-sinal");
     } catch (e) {
       document.body.classList.add("sem-sinal");
@@ -1951,9 +1975,11 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
   }
 
   function desenharEco() {
+    // 1D/1M/1A: monta uma vez e depois só troca o aria-pressed (a marca deslizante do kit IX fica dentro do mesmo <span>)
     document.querySelectorAll(".faixas-eco").forEach((c) => {
-      const html = ["1d", "1m", "1a"].map((f) => `<button type="button" data-f="${f}" aria-pressed="${f === faixaEco}">${f.toUpperCase()}</button>`).join("");
-      if (c.innerHTML !== html) c.innerHTML = html;
+      const bs = c.querySelectorAll("button[data-f]");
+      if (bs.length) bs.forEach((b) => { const v = String(b.dataset.f === faixaEco); if (b.getAttribute("aria-pressed") !== v) b.setAttribute("aria-pressed", v); });
+      else c.insertAdjacentHTML("beforeend", ["1d", "1m", "1a"].map((f) => `<button type="button" data-f="${f}" aria-pressed="${f === faixaEco}">${f.toUpperCase()}</button>`).join(""));
     });
     if (!eco) return;
     const A = eco.ativos || {}, S = eco.series || {}, usd = A.usd;
@@ -2019,7 +2045,7 @@ html:not(.celular-deitado):not(.tablet):not(.aba-eco) .hud { padding-bottom: 250
       const r = await fetch("/api/economia", { cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
       eco = await r.json();
-      desenharEco();
+      entregarPrimeira("eco", desenharEco);
       reagirEco(eco);
     } catch (e) {}
   }

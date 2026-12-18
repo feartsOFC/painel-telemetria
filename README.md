@@ -67,6 +67,7 @@ app/painel.py         servidor: coletas, /api/tudo, /api/economia, /api/widget, 
 app/sp.py             dados de São Paulo (trânsito, metrô, rodízio, feriados) e endpoints antigos
 app/www/index.html    a página inteira (HTML + CSS + JS num arquivo)
 app/www/widget.js     widget do iPhone (Scriptable)
+app/www/interacoes.*  kit de interações do homelab (cópia da v1.1.1: abas, busca, esqueleto, inclinação)
 host/                 scripts do host que alimentam o painel + o cron
 docker-compose.yml    python:3.13-alpine com ./app montado (sem build)
 estetica/             kit visual: telemetria.css + exemplo.html + guia (para copiar o estilo)

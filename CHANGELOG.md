@@ -2,6 +2,29 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.5.0] — 18/12/2026
+
+### Novo
+- **Kit de interações do homelab v1.1.1** (cópia em `app/www/interacoes.js` e `interacoes.css`, servida pelo próprio
+  painel em `/www/`, para o repositório funcionar fora do homelab). O CSS é lido por `fetch` e entra antes do estilo da
+  página, porque o `/www/` do `painel.py` não serve `.css` com o tipo `text/css`. Aplicado só onde o elemento já existia:
+  - **Abas PAINEL | ECONOMIA** e **1D / 1M / 1A** dos gráficos: o fundo do item ativo virou uma marca que desliza até o
+    item clicado (cantos retos, como o resto do painel).
+  - **Busca no Google**: fechada fica só o `>`; abre no clique ou com a tecla `/`, Esc fecha, Enter busca como antes. A
+    coluna da barra tem a largura da busca aberta, então o relógio não se mexe.
+  - **Primeiro carregamento**: os quadros (host, discos, internet, FURIA, ASF, chave, serviços e os da economia) mostram
+    um esqueleto no formato do conteúdo até chegar o `/api/tudo` (ou o `/api/economia`); o conteúdo entra no lugar dele.
+    As atualizações seguintes continuam trocando só o que mudou, sem esqueleto e sem piscar.
+  - **Serviços**: as linhas inclinam de leve conforme a velocidade da rolagem (PC e iPhone em pé, onde a página rola).
+  - **⟳ AUTO / ❚❚ PARADO** (iPhone deitado): o botão dá uma amassada ao trocar.
+- Com "reduzir movimento" ligado no aparelho, as animações do kit ficam desligadas.
+
+### Mudou
+- 1D/1M/1A são montados uma vez e depois só trocam o estado (antes, o HTML era reescrito a cada desenho).
+
+### Testes
+- Python: 169 → 170 (o kit é servido em `/www/` e a página aponta para a versão certa).
+
 ## [1.4.2] — 17/12/2026
 
 ### Mudou
