@@ -2,6 +2,11 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.5.2] — 19/12/2026
+
+### Novo
+- Card **MDM** (gerenciador de celulares, `mdm.home`) no grupo Infraestrutura da lista de serviços.
+
 ## [1.5.1] — 19/12/2026
 
 ### Mudou

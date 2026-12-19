@@ -47,6 +47,7 @@ SERVICOS = [
     ("Pi-hole", "DNS e nomes .home · CT203", "Infraestrutura", "http://pihole.home:8081/admin", "http://10.0.77.33:8081/admin", "http://10.0.77.33:8081/admin/"),
     ("Wake Center", "Ligar os PCs · CT204", "Infraestrutura", "https://wake.home", "http://10.0.77.34:8080", "http://10.0.77.34:8080/api/health"),
     ("Afiliados", "Painel admin · CT202", "Infraestrutura", "https://afiliado.home", "http://10.0.77.32:8088", "http://10.0.77.32:8088/health"),
+    ("MDM", "Celulares gerenciados · CT211", "Infraestrutura", "https://mdm.home", "http://10.0.77.42:8080", "http://10.0.77.42:8080/"),
     ("Uptime Kuma", "Alertas · CT205", "Monitoramento", "https://kuma.home", "http://10.0.77.35:3001", "http://10.0.77.35:3001"),
     ("Beszel", "CPU, RAM e discos · CT205", "Monitoramento", "https://beszel.home", "http://10.0.77.35:8090", "http://10.0.77.35:8090"),
     ("Grafana", "Métricas dos afiliados · CT202", "Monitoramento", "https://grafana.home", "http://10.0.77.32:3000", "http://10.0.77.32:3000/api/health"),
