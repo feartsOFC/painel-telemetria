@@ -257,16 +257,16 @@ class TestArquivos(Servidor):
                 self.assertEqual(corpo, ler(os.path.join(P.WWW, nome)))
 
     def test_kit_de_interacoes(self):
-        # cópia do kit do homelab em www/ (v1.1.1): o .js sai como JavaScript; o .css a página lê por fetch (sai como
+        # cópia do kit do homelab em www/ (v1.1.2): o .js sai como JavaScript; o .css a página lê por fetch (sai como
         # octet-stream, que o navegador recusaria num <link>) e põe num <style>
         pagina = ler(os.path.join(P.WWW, "index.html")).decode()
         for nome, tipo in (("interacoes.js", "text/javascript; charset=utf-8"), ("interacoes.css", "application/octet-stream")):
             with self.subTest(nome=nome):
-                st, h, corpo = self.pedir("/www/" + nome + "?v=1.1.1")
+                st, h, corpo = self.pedir("/www/" + nome + "?v=1.1.2")
                 self.assertEqual((st, h["Content-Type"]), (200, tipo))
-                self.assertIn(b"v1.1.1", corpo[:200])
-                self.assertIn(f"/www/{nome}?v=1.1.1", pagina)
-        self.assertIn("versao: '1.1.1'", ler(os.path.join(P.WWW, "interacoes.js")).decode())
+                self.assertIn(b"v1.1.2", corpo[:200])
+                self.assertIn(f"/www/{nome}?v=1.1.2", pagina)
+        self.assertIn("versao: '1.1.2'", ler(os.path.join(P.WWW, "interacoes.js")).decode())
 
     def test_fora_da_pasta_www_e_recusado(self):
         for caminho in ("/www/../painel.py", "/www/..", "/www/.", "/www/", "/www//etc/passwd", "/www/..%2fpainel.py",

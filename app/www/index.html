@@ -56,10 +56,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=JetBrains+Mono:wght@400;500;700;800&display=swap">
-<!-- kit de interações do homelab v1.1.1 (cópia em www/, para o repositório rodar fora do homelab). O CSS entra por fetch,
+<!-- kit de interações do homelab v1.1.2 (cópia em www/, para o repositório rodar fora do homelab). O CSS entra por fetch,
      antes do <style> da página (que pode ajustar o kit): o /www/ do painel.py não serve .css com o tipo text/css -->
-<script>fetch("/www/interacoes.css?v=1.1.1").then((r) => (r.ok ? r.text() : "")).then((css) => { if (!css) return; const s = document.createElement("style"); s.id = "ix-kit"; s.textContent = css; document.head.insertBefore(s, document.querySelector("head > style")); }).catch(() => {});</script>
-<script src="/www/interacoes.js?v=1.1.1" defer></script>
+<script>fetch("/www/interacoes.css?v=1.1.2").then((r) => (r.ok ? r.text() : "")).then((css) => { if (!css) return; const s = document.createElement("style"); s.id = "ix-kit"; s.textContent = css; document.head.insertBefore(s, document.querySelector("head > style")); }).catch(() => {});</script>
+<script src="/www/interacoes.js?v=1.1.2" defer></script>
 <style>
 /* HOMELAB // TELEMETRIA — painel do homelab (2026-10-16). Estilo "telemetria": grafite, fonte mono, grade de linhas
    finas, cantos em colchete; verde = no ar, vermelho = alerta. Dados de /api/tudo (servidor painel.py). */

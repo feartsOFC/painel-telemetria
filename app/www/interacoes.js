@@ -1,5 +1,5 @@
 /* =====================================================================
-   Kit de interações do homelab — interacoes.js v1.1.1 (18/12/2026)
+   Kit de interações do homelab — interacoes.js v1.1.2 (18/12/2026)
    Servido em https://assets.home/interacoes.js (CT204, data/sites/assets)
    Fonte: /opt/homelab-memory/design/interacoes/  ·  Regra: .claude/rules/design-interacoes.md
 
@@ -28,7 +28,7 @@
 
   const reduz = matchMedia('(prefers-reduced-motion: reduce)');
   const mouse = matchMedia('(hover: hover) and (pointer: fine)');
-  const IX = { versao: '1.1.1' };
+  const IX = { versao: '1.1.2' };
   const emite = (el, nome, detail) => el.dispatchEvent(new CustomEvent(nome, { bubbles: true, detail }));
   const reinicia = (el, classe) => { el.classList.remove(classe); void el.offsetWidth; el.classList.add(classe); };
   let seq = 0;

@@ -2,6 +2,13 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.5.1] — 19/12/2026
+
+### Mudou
+- Cópia do kit de interações do homelab atualizada para a **v1.1.2** (`app/www/interacoes.*`): o kit não mexe mais no
+  `position` da página (usa `:where()`), e o botão de progresso mantém a largura. No painel não muda nada visível — é
+  para ficar na mesma versão das outras páginas.
+
 ## [1.5.0] — 18/12/2026
 
 ### Novo
