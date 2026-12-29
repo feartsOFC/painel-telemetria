@@ -2,6 +2,12 @@
 
 Formato: [SemVer](https://semver.org/lang/pt-BR/). Mais nova em cima.
 
+## [1.5.3] — 29/12/2026
+
+### Corrigido
+- Faixa LOG parada em eventos antigos, e um e-mail do cron a cada 2 minutos, depois de uma queda de energia: bytes nulos
+  no log de avisos faziam o `grep` do `homelab-painel-avisos.sh` tratar o arquivo como binário. Agora eles são ignorados.
+
 ## [1.5.2] — 19/12/2026
 
 ### Novo

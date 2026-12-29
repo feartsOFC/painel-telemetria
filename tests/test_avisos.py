@@ -90,6 +90,19 @@ class TestAvisos(unittest.TestCase):
         self.assertEqual(args[args.index("--data-binary") + 1], "@-")
         self.assertEqual(args[args.index("-m") + 1], "10")
 
+    def test_bytes_nulos_de_queda_de_energia(self):
+        # v1.5.3: a queda deixa bytes nulos no meio do log; nada pode ir ao stderr (o cron manda por e-mail)
+        antes = [f"2026-12-29 10:00:{i:02d} evento {i}" for i in range(5)]
+        depois = [f"2026-12-29 10:41:{i:02d} depois {i}" for i in range(5)]
+        with open(self.log, "wb") as f:
+            f.write(("\n".join(antes) + "\n").encode() + b"\0" * 98 + ("\n".join(depois) + "\n").encode())
+        r = subprocess.run(["sh", self.script], capture_output=True, text=True, timeout=30, env={
+            "PATH": self.bin + os.pathsep + "/usr/bin:/bin", "CHAMADAS": self.chamadas, "MINUTO": "1",
+            "ESTADO_CT": "RUNNING"})
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        with open(os.path.join(self.chamadas, "0.corpo")) as f:
+            self.assertEqual(f.read().splitlines(), antes + depois)
+
     def test_oracle_so_a_cada_6_min(self):
         self.escrever_log(["2026-12-08 10:00:00 oi"])
         for minuto, esperado in ((0, 2), (6, 2), (54, 2), (1, 1), (7, 1), (59, 1)):

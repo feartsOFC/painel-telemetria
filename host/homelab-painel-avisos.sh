@@ -2,8 +2,10 @@
 # Manda o fim do log de avisos do host (/var/log/homelab-avisos.log) para o painel do CT207
 # (homepage.home), que mostra os eventos na faixa LOG do topo. Cron em /etc/cron.d/homelab-painel.
 # Sem o log (instalação nova) pula só esta parte: a da Oracle, abaixo, roda do mesmo jeito.
+# Uma queda de energia pode deixar bytes nulos no log: sem o tr e o -a, o grep acha que é binário, para no meio e
+# reclama a cada rodada (vira e-mail do cron).
 if [ -f /var/log/homelab-avisos.log ]; then
-  grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} ' /var/log/homelab-avisos.log | tail -n 60 |
+  tr -d '\000' < /var/log/homelab-avisos.log | grep -aE '^[0-9]{4}-[0-9]{2}-[0-9]{2} ' | tail -n 60 |
     curl -s -m 10 -o /dev/null -H "X-Token: $(cat /etc/homelab-painel.token)" --data-binary @- http://10.0.77.38:8099/avisos
 fi
 
